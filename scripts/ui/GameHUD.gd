@@ -74,8 +74,8 @@ func bind_player(p: Player) -> void:
 	p.mp_changed.connect(_on_mp_changed)
 	controls.bind_player(p)
 	p.bind_controls(controls)
-	_on_hp_changed(p.hp, p.stats.max_hp)
-	_on_mp_changed(p.mp, p.stats.max_mp)
+	_on_hp_changed(p.hp, p.get_stat_int("max_hp"))
+	_on_mp_changed(p.mp, p.get_stat_int("max_mp"))
 
 
 # ---------------------------------------------------------------------------
@@ -252,14 +252,14 @@ func _refresh_header() -> void:
 
 
 func _refresh_quest() -> void:
-	var q := QuestManager.get_active_quest()
+	var q: Dictionary = QuestManager.get_active_quest()
 	if q.is_empty():
 		_quest_title.text = "Nenhuma missão"
 		_quest_desc.text = "Você concluiu todas as missões disponíveis."
 		_quest_progress.text = ""
 		return
-	_quest_title.text = q.title
-	_quest_desc.text = q.description
+	_quest_title.text = String(q["title"])
+	_quest_desc.text = String(q["description"])
 	_quest_progress.text = QuestManager.get_progress_text()
 
 

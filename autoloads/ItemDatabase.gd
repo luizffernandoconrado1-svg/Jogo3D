@@ -83,21 +83,24 @@ func roll_loot(enemy_level: int) -> Array[ItemData]:
 	var result: Array[ItemData] = []
 	# Poções: 25%
 	if randf() < 0.25:
-		result.append(create_item("potion_hp_s" if randf() < 0.7 else "potion_mp_s"))
+		var potion: ItemData = create_item("potion_hp_s" if randf() < 0.7 else "potion_mp_s")
+		if potion != null:
+			result.append(potion)
 	# Equipamento: 8% (tier 1 para Lv1-4, tier 2 possível a partir do Lv4)
 	if randf() < 0.08:
-		var tier := 2 if (enemy_level >= 4 and randf() < 0.5) else 1
+		var tier: int = 2 if (enemy_level >= 4 and randf() < 0.5) else 1
 		var pool: Array[String] = []
-		for id in _items.keys():
+		for id: String in _items.keys():
 			var it: ItemData = _items[id]
-			if it.is_equipment() and String(id).ends_with("_t%d" % tier):
+			if it.is_equipment() and id.ends_with("_t%d" % tier):
 				pool.append(id)
 		if not pool.is_empty():
-			var item := create_item(pool[randi() % pool.size()])
+			var item: ItemData = create_item(pool[randi() % pool.size()])
 			# Pequena chance de vir já refinado.
-			if randf() < 0.15:
-				item.upgrade_level = randi_range(1, 2)
-			result.append(item)
+			if item != null:
+				if randf() < 0.15:
+					item.upgrade_level = randi_range(1, 2)
+				result.append(item)
 	return result
 
 
@@ -206,9 +209,9 @@ func _load_tres_overrides() -> void:
 	var dir := DirAccess.open(ITEMS_DIR)
 	if dir == null:
 		return
-	for file in dir.get_files():
+	for file: String in dir.get_files():
 		# Em builds exportados os arquivos podem aparecer como ".tres.remap".
-		var path := ITEMS_DIR + file.trim_suffix(".remap")
+		var path: String = ITEMS_DIR + file.trim_suffix(".remap")
 		if path.ends_with(".tres") or path.ends_with(".res"):
 			var res: Resource = load(path)
 			var item := res as ItemData

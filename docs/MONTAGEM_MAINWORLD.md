@@ -1,180 +1,143 @@
-# Passo a passo: montando o `MainWorld.tscn` no Godot 4.7.2
+# Passo a passo: montando o `MainWorld.tscn` 2D no Godot 4.7.2
 
-O `MainWorld.gd` funciona de dois modos:
+O `MainWorld.gd` tem dois modos:
 
-- **Modo rápido.** A cena tem só o nó raiz. Com `auto_build_missing = true`, o script gera chão, cidade, NPCs, spawners, jogador, câmera e HUD. É assim que o projeto vem.
-- **Modo editor.** Você monta os nós com os **nomes abaixo** e o script apenas conecta tudo. O script só gera o que estiver faltando, então dá para migrar aos poucos (por exemplo, montar só a cidade no editor e deixar o resto automático).
+- **Modo rápido** (padrão): a cena tem só o nó raiz. Com `auto_build_missing = true`, o script gera chão, cidade, NPCs, spawners, árvores, jogador e HUD.
+- **Modo editor**: você monta os nós com os **nomes abaixo** e o script só conecta tudo. Ele gera apenas o que estiver faltando, então dá para migrar aos poucos.
 
-> Regra de ouro: o script procura os nós **pelo nome** (`get_node_or_null("Player")`, `"NPCs"`, `"Town"`...). Se você renomear, ele cria outro.
-
----
-
-## Passo 0 — Configuração do projeto (já feita no `project.godot`)
-
-Para conferir em *Project → Project Settings*:
-
-1. **Rendering → Renderer → Rendering Method** = `mobile`.
-2. **Display → Window → Size** = 1280×720. **Stretch → Mode** = `canvas_items`, **Aspect** = `expand`.
-3. **Display → Window → Handheld → Orientation** = `Sensor Landscape`.
-4. **Input Devices → Pointing → Emulate Touch From Mouse** = `On` (para testar o touch no PC).
-5. **Globals → Autoload**, nesta ordem: `EventBus`, `GameManager`, `ItemDatabase`, `InventoryManager`, `QuestManager` (todos com *Enable* marcado).
-6. **Layer Names → 3D Physics**: 1 World, 2 Player, 3 Enemies, 4 NPCs, 5 Loot.
+> O script **não é `@tool`** e **nunca move** um nó que já existe na cena. As posições que você definir no editor são mantidas.
+> Os nós são procurados **pelo nome**. Se você renomear um nó, o script cria outro.
 
 ---
 
-## Passo 1 — Nó raiz
+## Passo 0: configuração do projeto (já está no `project.godot`)
 
-1. *Scene → New Scene → Other Node → `Node3D`*, renomeie para **`MainWorld`**.
-2. Arraste `res://scripts/world/MainWorld.gd` para o nó (ou *Attach Script → Load*).
-3. No Inspector: `Player Scene` = `res://scenes/player/Player.tscn`, `Npc Scene` = `res://scenes/npcs/NPCShop.tscn`.
+- **Rendering Method**: `gl_compatibility` (melhor para 2D em celulares mais simples).
+- **Window**: 1280×720, *Stretch Mode* `canvas_items`, *Aspect* `expand`, orientação `Sensor Landscape`.
+- **Emulate Touch From Mouse**: `On`.
+- **Autoload**, nesta ordem: `EventBus`, `GameManager`, `ItemDatabase`, `InventoryManager`, `QuestManager`.
+- **Layer Names → 2D Physics**: 1 World, 2 Player, 3 Enemies, 4 NPCs, 5 Loot.
+
+## Passo 1: nó raiz
+
+1. *Scene → New Scene → 2D Scene* (`Node2D`) e renomeie para **`MainWorld`**.
+2. Anexe `res://scripts/world/MainWorld.gd`.
+3. No Inspector, confira `Player Scene` = `Player.tscn` e `Npc Scene` = `NPCShop.tscn`.
 4. Salve como `res://scenes/world/MainWorld.tscn`.
 
-Se você rodar agora (F6), o mundo inteiro é gerado. Os passos seguintes substituem as partes geradas por versões feitas à mão.
+## Passo 2: chão (`Ground`)
 
----
+- **Opção A:** um `Node2D` chamado **`Ground`** com `res://scripts/world/WorldGround.gd`, que desenha grama, cidade e estrada.
+- **Opção B:** um **`TileMapLayer`** chamado **`Ground`** com o seu tileset. Mantenha-o como **primeiro filho** para ficar atrás de tudo.
 
-## Passo 2 — Ambiente e luz
-
-1. Filho de `MainWorld`: **`WorldEnvironment`** (nome exato). No Inspector: *Environment → New Environment*. Em *Background → Mode* use `Sky`, com *Sky → New Sky → ProceduralSkyMaterial*. Ligue *Fog* com densidade baixa (0.004).
-2. Filho: **`DirectionalLight3D`** renomeado para **`Sun`**. Rotação (-50, -35, 0) e *Shadow → Enabled*.
-   - Dica mobile: *Directional Shadow → Max Distance* entre 40 e 60 m.
-
-## Passo 3 — Chão (`Ground`)
-
-1. Filho: **`StaticBody3D`** → renomeie **`Ground`**. *Collision → Layer* = 1 e *Mask* = nenhum.
-2. Dentro dele:
-   - `CollisionShape3D` → *Shape* = `BoxShape3D` (240, 1, 240), posição Y = -0.5.
-   - `MeshInstance3D` → `BoxMesh` do mesmo tamanho (ou um terreno/`.glb`).
-3. Posicione o `Ground` em (0, 0, 60): a cidade fica no norte e a zona de caça se estende para +Z.
-
-## Passo 4 — Cidade (`Town`) e Zona Segura
+## Passo 3: cidade (`Town`) e Zona Segura
 
 ```
-Town (Node3D)
- ├─ Floor (MeshInstance3D, PlaneMesh 40x40)
- ├─ TownSafeZone (Area3D)  ← script SafeZone.gd
- │   └─ CollisionShape3D (BoxShape3D 40 x 10 x 40)
- ├─ WallNorth / WallWest / WallEast (StaticBody3D, layer 1)
- ├─ WallSouthL / WallSouthR (StaticBody3D)  ← deixe um vão de 8 m no meio = PORTÃO
+Town (Node2D)
+ ├─ TownSafeZone (Area2D) [SafeZone.gd]  Size = (1280, 1280)
+ ├─ WallNorth / WallWest / WallEast (StaticBody2D, layer 1)
+ ├─ WallSouthL / WallSouthR (StaticBody2D)  ← vão de 256 px no meio = PORTÃO
  └─ GateTower x2
 ```
-1. Crie `Node3D` **`Town`** na origem.
-2. Adicione um **`Area3D`** chamado `TownSafeZone`, anexe `res://scripts/world/SafeZone.gd` e defina `Size` = (40, 10, 40) e `Zone Name` = "Cidade de Partida".
-   - O `CollisionShape3D` é criado automaticamente se você não adicionar um. Se adicionar, use o mesmo tamanho do `Size`.
-   - `contains_point()` usa o `Size`, e é isso que a IA consulta para nunca entrar na cidade.
-3. Muralhas: `StaticBody3D` + `CollisionShape3D` (Box) + `MeshInstance3D`, todas na camada 1. A muralha sul é dividida em duas para formar o portão.
+1. Crie um `Node2D` chamado **`Town`** em (0, 0).
+2. Adicione um **`Area2D`** chamado `TownSafeZone`, anexe `SafeZone.gd` e defina `Size` = (1280, 1280). Se não houver `CollisionShape2D`, o script cria um do mesmo tamanho. A IA dos cães usa `contains_point()` para nunca entrar na cidade.
+3. Cada muralha é um `StaticBody2D` (camada 1) com um `CollisionShape2D` (`RectangleShape2D`) e um visual (`Sprite2D`, `ColorRect` ou tiles).
 
-## Passo 5 — NPCs
+## Passo 4: entidades com ordenação por Y
 
 ```
-NPCs (Node3D)
- ├─ NpcGeneral     (instância de NPCShop.tscn) shop_type = GENERAL     npc_id = npc_general
- ├─ NpcBlacksmith  (instância)                  shop_type = BLACKSMITH  npc_id = npc_blacksmith
- ├─ NpcArmor       (instância)                  shop_type = ARMOR       npc_id = npc_armor
- └─ NpcWeapon      (instância)                  shop_type = WEAPON      npc_id = npc_weapon
+Entities (Node2D)  ← Y Sort Enabled = ON
+ ├─ NPCs (Node2D, Y Sort ON)
+ ├─ Spawners (Node2D, Y Sort ON)
+ ├─ Decoration (Node2D, Y Sort ON)  (árvores: StaticBody2D com a origem na base do tronco)
+ └─ Player (Player.tscn)
 ```
-1. Crie `Node3D` **`NPCs`**.
-2. Arraste `res://scenes/npcs/NPCShop.tscn` 4 vezes para dentro dele (*Instantiate Child Scene*).
-3. Em cada instância, no Inspector:
-   - `Npc Id`: **use exatamente** `npc_weapon` para o Mercador de Armas. A 1ª missão depende desse id.
-   - `Npc Name`, `Shop Type`, `Greeting`.
-   - `Custom Stock` (opcional): lista de ids do `ItemDatabase`. Vazio usa o estoque padrão do tipo.
-   - Ferreiro: `Destroy Item On Fail` liga o modo hardcore (o item quebra a partir de +4).
-4. Posições sugeridas: (-12,0,-12), (12,0,-12), (-12,0,6), (12,0,6). Gire cada um para o balcão (+Z) apontar para o centro.
-5. Para usar um modelo próprio, adicione um filho chamado **`Visual`** com o modelo. Ele substitui o placeholder. Faça o mesmo com `CollisionShape3D` e `NameLabel`.
+- `Entities` precisa ser o **último** nó 2D, para ficar por cima do chão e das muralhas. O script move só esse nó para o fim da lista.
+- Deixe a **origem de cada sprite nos pés**. É assim que o Y-Sort decide quem fica na frente.
 
-## Passo 6 — Zona de caça (Spawners)
+## Passo 5: NPCs
 
-```
-Spawners (Node3D)
- ├─ WildDogs_A  (Node3D + EnemySpawner.gd)  pos (0,0,36)    dog_type WILD_DOG   max_alive 4  níveis 1–2
- ├─ WildDogs_B                               pos (-22,0,42)  WILD_DOG            4  1–3
- ├─ WildDogs_C                               pos (22,0,42)   WILD_DOG            4  2–3
- ├─ Alpha_A                                  pos (0,0,80)    ALPHA_WOLF          3  4–6
- ├─ Alpha_B                                  pos (-35,0,100) ALPHA_WOLF          3  5–8
- └─ Alpha_C                                  pos (35,0,120)  ALPHA_WOLF          3  7–10
-```
-1. Crie `Node3D` **`Spawners`**.
-2. Para cada área: adicione um `Node3D`, anexe `res://scripts/enemies/EnemySpawner.gd` e configure `Enemy Scene` (`EnemyDog.tscn`, que já é o padrão), `Dog Type`, `Max Alive`, `Spawn Radius`, `Respawn Time`, `Min Level` e `Max Level`.
-3. Mantenha todos os spawners **fora** da `TownSafeZone`. O spawner também descarta pontos dentro dela.
+1. Dentro de `Entities/NPCs`, instancie `res://scenes/npcs/NPCShop.tscn` 4 vezes.
+2. Configure cada um no Inspector:
 
-## Passo 7 — Ponto de nascimento, jogador e câmera
+| Nó | `Npc Id` | `Npc Name` | `Shop Type` | Posição sugerida |
+|---|---|---|---|---|
+| NpcGeneral | `npc_general` | Vendedora Geral | GENERAL | (-384, -384) |
+| NpcBlacksmith | `npc_blacksmith` | Ferreiro | BLACKSMITH | (384, -384) |
+| NpcArmor | `npc_armor` | Mercador de Armaduras | ARMOR | (-384, 192) |
+| NpcWeapon | `npc_weapon` | Mercador de Armas | WEAPON | (384, 192) |
 
-1. **`Marker3D`** chamado **`PlayerSpawn`** em (0, 0.2, 4), dentro da cidade. É também o ponto de renascimento.
-2. (Opcional) Instancie `res://scenes/player/Player.tscn` com o nome **`Player`**. Se não existir, o script instancia o jogador no `PlayerSpawn`.
-3. (Opcional) **`Node3D`** chamado **`OrbitCamera`** com `res://scripts/player/OrbitCamera.gd`. Ele cria `Pitch → SpringArm3D → Camera3D` sozinho. Ajuste `Distance`, `Height Offset` e `Touch Sensitivity`.
+- O id `npc_weapon` é **obrigatório** para a 1ª missão.
+- `Custom Stock` é opcional: uma lista de ids do `ItemDatabase`. Se ficar vazia, o NPC usa o estoque padrão do seu tipo.
+- No Ferreiro, `Destroy Item On Fail` ativa o modo hardcore: a partir de +4, o item quebra quando o refino falha.
+- Para usar arte própria, adicione um filho `Sprite2D` ou `AnimatedSprite2D` com esse nome exato. O desenho provisório é desligado.
 
-## Passo 8 — HUD
+## Passo 6: zona de caça (Spawners)
 
-1. (Opcional) **`CanvasLayer`** chamado **`HUD`** com `res://scripts/ui/GameHUD.gd`.
-2. O HUD cria os controles touch, as barras, o rastreador de missão e as janelas de Inventário/Loja.
+Dentro de `Entities/Spawners`, crie um `Node2D` para cada área, com `EnemySpawner.gd`:
 
-## Passo 9 — Conexões (feitas pelo `MainWorld.gd`)
+| Nó | Posição | `Dog Type` | `Max Alive` | Níveis |
+|---|---|---|---|---|
+| WildDogs_A | (0, 1150) | WILD_DOG | 4 | 1–2 |
+| WildDogs_B | (-700, 1350) | WILD_DOG | 4 | 1–3 |
+| WildDogs_C | (700, 1350) | WILD_DOG | 4 | 2–3 |
+| Alpha_A | (0, 2560) | ALPHA_WOLF | 3 | 4–6 |
+| Alpha_B | (-1120, 3200) | ALPHA_WOLF | 3 | 5–8 |
+| Alpha_C | (1120, 3840) | ALPHA_WOLF | 3 | 7–10 |
 
-Não é preciso ligar sinais no editor. No `_ready()` o script:
+Use `Spawn Radius` entre 220 e 300 px e `Respawn Time` de 10 s. Mantenha todos os spawners **fora** da `TownSafeZone`.
+
+## Passo 7: jogador, spawn e HUD
+
+1. Um **`Marker2D`** chamado **`PlayerSpawn`** em (0, 160), dentro da cidade. É também o ponto de renascimento.
+2. (Opcional) Instancie `Player.tscn` como `Entities/Player`. Se ele já existir, **não é reposicionado**. A câmera (`Camera2D`) é criada dentro do Player, e seu zoom é o `Camera Zoom` do Inspector.
+3. (Opcional) Um **`CanvasLayer`** chamado **`HUD`** com `GameHUD.gd`. O HUD cria o joystick, os botões, as barras, o contador de missão e as janelas de inventário e loja.
+
+## Passo 8: conexões (feitas pelo `MainWorld.gd`)
+
 ```gdscript
-cam.set_target(player)                               # câmera segue o jogador
-hud.bind_player(player)                              # barras HP/MP + controles → Player
-hud.controls.camera_drag.connect(cam.apply_drag)     # arraste no lado direito gira a câmera
-QuestManager.start_current()                         # mostra a missão ativa
-get_viewport().physics_object_picking = true         # permite tocar nos drops
+player.set_camera_limits(MAP_RECT)              # câmera não sai do mapa
+hud.bind_player(player)                         # barras HP/MP + controles touch → Player
+QuestManager.start_current()                    # mostra a missão ativa na HUD
+get_viewport().physics_object_picking = true    # permite tocar nos drops
 ```
-Se preferir ligar no editor, desative `auto_build_missing` e faça as mesmas chamadas no seu script.
 
-## Passo 10 — Árvore final de referência
+## Árvore final de referência
 
 ```
-MainWorld (Node3D) [MainWorld.gd]
-├─ WorldEnvironment
-├─ Sun (DirectionalLight3D)
-├─ Ground (StaticBody3D)
-├─ Town (Node3D)
-│   ├─ Floor
-│   ├─ TownSafeZone (Area3D) [SafeZone.gd]
-│   └─ Walls / GateTowers (StaticBody3D)
-├─ NPCs (Node3D)
-│   └─ 4x NPCShop.tscn
-├─ Spawners (Node3D)
-│   └─ 6x Node3D [EnemySpawner.gd] → geram EnemyDog.tscn em runtime
-├─ Decoration (Node3D)  (árvores)
-├─ PlayerSpawn (Marker3D)
-├─ Player (Player.tscn)
-├─ OrbitCamera (Node3D) [OrbitCamera.gd]
+MainWorld (Node2D) [MainWorld.gd]
+├─ Ground (Node2D [WorldGround.gd] ou TileMapLayer)
+├─ Town
+│   ├─ TownSafeZone (Area2D) [SafeZone.gd]
+│   └─ Walls / GateTowers (StaticBody2D)
+├─ MapBounds (paredes invisíveis)
+├─ PlayerSpawn (Marker2D)
+├─ Entities (Y Sort)
+│   ├─ NPCs → 4x NPCShop.tscn
+│   ├─ Spawners → 6x EnemySpawner → EnemyDog.tscn (criados em tempo de execução)
+│   ├─ Decoration → árvores
+│   └─ Player (Player.tscn)
+│       ├─ CollisionShape2D
+│       ├─ Visual
+│       │   ├─ AnimatedSprite2D (opcional)
+│       │   └─ Layers → Layer_Shield, Layer_Body, Layer_Pants, Layer_Boots,
+│       │               Layer_Armor, Layer_Gloves, Layer_Helmet, Layer_Weapon
+│       ├─ NameLabel
+│       └─ Camera2D
 └─ HUD (CanvasLayer) [GameHUD.gd]
-    └─ Root (Control)
-        ├─ MobileControls  (joystick, ATQ, 4 skills, Falar/Pegar, HP, MP)
-        ├─ painel de status / missão / mensagens
-        ├─ InventoryUI
-        └─ ShopUI
 ```
 
 ---
 
-## Trocando placeholders por modelos 3D
+## Trocando os desenhos provisórios por sprites
 
-### Jogador (paper doll)
-1. Importe um `.glb` rigado (com `Skeleton3D` e `AnimationPlayer`) em `assets/models/`.
-2. Abra `Player.tscn` e arraste o `.glb` para dentro do nó **`Visual`**. O script encontra o `Skeleton3D` e o `AnimationPlayer` sozinho.
-3. Nomeie as animações `idle`, `run`, `attack1`, `attack2`, `attack3`, `skill` e `death`.
-4. Nomeie as malhas do corpo pelado `Base_Torso`, `Base_Legs`, `Base_Hands`, `Base_Feet` e `Base_Hair`. Elas somem quando o slot correspondente é equipado.
-5. No Inspector do Player, ajuste `Weapon Bone Name` e `Shield Bone Name` para os ossos das mãos do seu rig (ex.: `hand.R`, `mixamorig_RightHand`).
-6. Nos itens (`.tres` de `ItemData`):
-   - **Arma/Escudo:** `Equip Scene` = cena da arma (não precisa de rig).
-   - **Armadura/Elmo/Calça/Luva/Bota:** `Equip Scene` = `.glb` exportado com o **mesmo esqueleto** do personagem (ou `Equip Mesh` com uma malha skinned).
-
-### Cães e NPCs
-Adicione um filho **`Visual`** com o modelo na cena (`EnemyDog.tscn` / `NPCShop.tscn`). Nos cães, as animações `idle`, `walk`, `run`, `attack` e `death` são tocadas automaticamente.
-
----
+- **Itens:** crie um `ItemData` (*New Resource → ItemData*) em `res://resources/items/` com o mesmo `id` do item gerado, por exemplo `armor_warrior_t1`. Defina `Equip Texture` com o sprite da peça, usando a mesma âncora do corpo (pés na origem). O `.tres` substitui o item gerado automaticamente.
+- **Jogador:** adicione `Visual/AnimatedSprite2D` com as animações `idle`, `run`, `attack` e `death`. O corpo base provisório é escondido e as camadas de equipamento continuam por cima.
+- **Cães:** adicione `AnimatedSprite2D` na raiz de `EnemyDog.tscn` (`idle`, `walk`, `run`, `attack`, `death`). A barra de vida continua sendo desenhada.
+- **NPCs:** adicione `Sprite2D` ou `AnimatedSprite2D` na raiz de `NPCShop.tscn`.
 
 ## Exportando para Android
-
 1. *Editor → Manage Export Templates → Download and Install*.
-2. *Editor Settings → Export → Android*: caminho do Android SDK e do keystore de debug.
-3. *Project → Export → Add… → Android*. Marque *Architectures → arm64-v8a* e, se usar plugins, *Use Gradle Build*.
-4. Teste com *Remote Debug / One-Click Deploy* em um aparelho real. O multitoque só pode ser validado no celular.
-
-Dicas de desempenho mobile:
-- Mantenha o renderer `mobile`, poucas luzes com sombra (só o Sol) e MSAA 2x.
-- Use LOD/`visibility_range_end` nas árvores e decoração.
-- Nas barras de vida dos monstros, `UPDATE_WHEN_VISIBLE` já evita renderizar o `SubViewport` fora da tela.
+2. *Editor Settings → Export → Android*: configure o caminho do SDK e o keystore de debug.
+3. *Project → Export → Add… → Android* e marque `arm64-v8a`.
+4. Teste em um aparelho real. O multitoque só pode ser validado no celular.

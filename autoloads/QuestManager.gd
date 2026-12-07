@@ -27,7 +27,7 @@ const QUESTS := [
 	},
 	{
 		"id": "q_wild_dogs", "title": "Ameaça nos Portões",
-		"description": "Elimine 5 Cães Selvagens fora da cidade.",
+		"description": "Elimine 5 Cães Selvagens fora dos portões da cidade.",
 		"type": "kill", "target": "wild_dog", "amount": 5,
 		"progress_label": "Cães derrotados",
 		"reward_xp": 200, "reward_gold": 100, "reward_items": ["potion_hp_s:5"],
@@ -66,48 +66,54 @@ func reset() -> void:
 
 ## Chamado pelo MainWorld quando o mundo carrega.
 func start_current() -> void:
-	var q := get_active_quest()
+	var q: Dictionary = get_active_quest()
 	if not q.is_empty():
 		quest_started.emit(q)
-		EventBus.message("Nova missão: %s" % q.title, Color.GOLD)
+		EventBus.message("Nova missão: %s" % String(q["title"]), Color.GOLD)
 
 
 func get_active_quest() -> Dictionary:
 	if current_index >= QUESTS.size():
 		return {}
-	return QUESTS[current_index]
+	var q: Dictionary = QUESTS[current_index]
+	return q
 
 
+## Texto do contador para a HUD, ex.: "Cães derrotados: 2/5".
 func get_progress_text() -> String:
-	var q := get_active_quest()
+	var q: Dictionary = get_active_quest()
 	if q.is_empty():
 		return "Todas as missões concluídas!"
-	return "%s: %d/%d" % [q.progress_label, current_progress, q.amount]
+	return "%s: %d/%d" % [String(q["progress_label"]), current_progress, int(q["amount"])]
 
 
 # ---------------------------------------------------------------------------
 # Progresso
 # ---------------------------------------------------------------------------
-func _advance(type: String, target: String, amount: int = 1) -> void:
-	var q := get_active_quest()
-	if q.is_empty() or q.type != type:
+func _advance(objective: String, target: String, amount: int = 1) -> void:
+	var q: Dictionary = get_active_quest()
+	if q.is_empty() or String(q["type"]) != objective:
 		return
-	if q.target != "" and q.target != target:
+	var quest_target: String = q["target"]
+	if quest_target != "" and quest_target != target:
 		return
-	current_progress = mini(current_progress + amount, int(q.amount))
-	quest_progress.emit(q, current_progress, int(q.amount))
-	if current_progress >= int(q.amount):
+	var required: int = int(q["amount"])
+	current_progress = mini(current_progress + amount, required)
+	quest_progress.emit(q, current_progress, required)
+	if current_progress >= required:
 		_complete(q)
 
 
 func _complete(q: Dictionary) -> void:
-	GameManager.add_gold(int(q.reward_gold))
-	GameManager.add_xp(int(q.reward_xp))
-	for entry in q.reward_items:
-		var parts := String(entry).split(":")
-		var amount := int(parts[1]) if parts.size() > 1 else 1
+	var reward_gold: int = int(q["reward_gold"])
+	GameManager.add_gold(reward_gold)
+	GameManager.add_xp(int(q["reward_xp"]))
+	var rewards: Array = q["reward_items"]
+	for entry: Variant in rewards:
+		var parts: PackedStringArray = String(entry).split(":")
+		var amount: int = int(parts[1]) if parts.size() > 1 else 1
 		InventoryManager.add_item_by_id(parts[0], amount)
-	EventBus.message("Missão concluída: %s! (+%d Gold)" % [q.title, int(q.reward_gold)], Color.GOLD)
+	EventBus.message("Missão concluída: %s! (+%d Gold)" % [String(q["title"]), reward_gold], Color.GOLD)
 	quest_completed.emit(q)
 	current_index += 1
 	current_progress = 0
@@ -118,7 +124,7 @@ func _complete(q: Dictionary) -> void:
 		get_tree().create_timer(1.5).timeout.connect(start_current)
 
 
-func _on_enemy_killed(enemy_type_id: String, _lv: int, _pos: Vector3) -> void:
+func _on_enemy_killed(enemy_type_id: String, _lv: int, _pos: Vector2) -> void:
 	_advance("kill", enemy_type_id)
 
 
@@ -131,6 +137,6 @@ func _on_item_upgraded(_item: ItemData, _success: bool) -> void:
 
 
 func _on_item_bought(item_id: String) -> void:
-	var item := ItemDatabase.get_item(item_id)
+	var item: ItemData = ItemDatabase.get_item(item_id)
 	if item != null and item.is_equipment():
 		_advance("buy", "")

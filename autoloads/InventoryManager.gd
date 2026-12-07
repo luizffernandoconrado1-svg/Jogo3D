@@ -1,6 +1,6 @@
 ## InventoryManager.gd (Autoload)
 ## Inventário (grade de slots) + os 7 slots de equipamento.
-## Toda mudança emite sinais para o HUD/Player atualizarem (UI e paper doll 3D).
+## Toda mudança emite sinais para o HUD/Player atualizarem (UI e camadas visuais 2D).
 extends Node
 
 signal inventory_changed
@@ -51,8 +51,8 @@ func add_item(item: ItemData) -> bool:
 	if item.stackable:
 		for existing: ItemData in items:
 			if existing != null and existing.can_stack_with(item):
-				var space := existing.max_stack - existing.quantity
-				var moved := mini(space, item.quantity)
+				var space: int = existing.max_stack - existing.quantity
+				var moved: int = mini(space, item.quantity)
 				existing.quantity += moved
 				item.quantity -= moved
 				if item.quantity <= 0:
@@ -108,7 +108,7 @@ func use_item(index: int) -> bool:
 		return equip_from_inventory(index)
 	if not item.is_consumable():
 		return false
-	var player := GameManager.player
+	var player: Player = GameManager.player
 	if player == null or player.is_dead:
 		return false
 	player.heal(item.heal_hp, item.heal_mp)
@@ -192,7 +192,7 @@ func notify_item_changed(item: ItemData) -> void:
 
 ## Soma dos atributos de todos os itens equipados.
 func get_equipment_bonuses() -> Dictionary:
-	var total := {
+	var total: Dictionary = {
 		"attack": 0, "magic_attack": 0, "defense": 0, "max_hp": 0, "max_mp": 0,
 		"attack_speed": 0.0, "move_speed": 0.0,
 	}
@@ -200,7 +200,7 @@ func get_equipment_bonuses() -> Dictionary:
 		var item: ItemData = equipment[slot]
 		if item == null:
 			continue
-		var b := item.get_stat_bonuses()
-		for key in total.keys():
-			total[key] += b[key]
+		var b: Dictionary = item.get_stat_bonuses()
+		for key: String in total.keys():
+			total[key] = total[key] + b[key]
 	return total

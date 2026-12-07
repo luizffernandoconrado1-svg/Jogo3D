@@ -139,7 +139,7 @@ func refresh() -> void:
 		b.modulate = it.placeholder_color.lightened(0.5) if it else Color.WHITE
 	for i in _inv_buttons.size():
 		var it := InventoryManager.get_item(i)
-		var b := _inv_buttons[i]
+		var b: Button = _inv_buttons[i]
 		b.text = _short_name(it) if it else ""
 		b.tooltip_text = it.get_tooltip() if it else ""
 		b.modulate = it.placeholder_color.lightened(0.55) if it else Color(1, 1, 1, 0.7)
@@ -148,7 +148,7 @@ func refresh() -> void:
 
 
 func _short_name(it: ItemData) -> String:
-	var n := it.display_name.split(" ")[0]
+	var n: String = it.display_name.split(" ")[0]
 	if it.upgrade_level > 0:
 		n += "+%d" % it.upgrade_level
 	if it.stackable:
@@ -169,12 +169,13 @@ func _update_details() -> void:
 
 
 func _update_stats() -> void:
-	var p := GameManager.player
+	var p: Player = GameManager.player
 	if p == null:
 		return
-	var s := p.stats
-	_stats_label.text = "Ataque: %d   Mágico: %d\nDefesa: %d   HP: %d   MP: %d\nVel. Ataque: %.2f   Vel. Mov.: %.1f" % [
-		s.attack, s.magic_attack, s.defense, s.max_hp, s.max_mp, s.attack_speed, s.move_speed]
+	var s: Dictionary = p.stats
+	_stats_label.text = "Ataque: %d   Mágico: %d\nDefesa: %d   HP: %d   MP: %d\nVel. Ataque: %.2f   Vel. Mov.: %d" % [
+		int(s["attack"]), int(s["magic_attack"]), int(s["defense"]), int(s["max_hp"]), int(s["max_mp"]),
+		float(s["attack_speed"]), int(s["move_speed"])]
 
 
 func _on_inventory_pressed(index: int) -> void:

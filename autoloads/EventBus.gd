@@ -4,7 +4,7 @@
 extends Node
 
 @warning_ignore("unused_signal")
-signal enemy_killed(enemy_type_id: String, enemy_level: int, position: Vector3)
+signal enemy_killed(enemy_type_id: String, enemy_level: int, position: Vector2)
 @warning_ignore("unused_signal")
 signal npc_interacted(npc_id: String)
 @warning_ignore("unused_signal")

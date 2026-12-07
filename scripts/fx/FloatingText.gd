@@ -1,34 +1,34 @@
 ## FloatingText.gd
-## Número/texto flutuante em 3D (dano, cura, "+XP"). Sobe e desaparece sozinho.
-## Uso: FloatingText.spawn(get_tree().current_scene, posicao, "123", Color.WHITE)
+## Texto flutuante 2D (dano, cura, "LEVEL UP"). Sobe e some sozinho.
+## Uso: FloatingText.spawn(parent, posicao_global, "123", Color.WHITE)
 class_name FloatingText
-extends Label3D
+extends Label
 
-@export var rise_height: float = 1.2
-@export var lifetime: float = 0.9
+const RISE := 42.0
+const LIFETIME := 0.9
 
 
-static func spawn(parent: Node, world_pos: Vector3, text_value: String,
-		color: Color = Color.WHITE, size: int = 48) -> FloatingText:
-	var ft := FloatingText.new()
+static func spawn(parent: Node, world_pos: Vector2, text_value: String,
+		color: Color = Color.WHITE, font_px: int = 18) -> FloatingText:
+	var ft: FloatingText = FloatingText.new()
 	ft.text = text_value
-	ft.modulate = color
-	ft.font_size = size
-	ft.outline_size = 10
-	ft.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	ft.no_depth_test = true
-	ft.fixed_size = false
-	ft.pixel_size = 0.006
+	ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ft.add_theme_font_size_override("font_size", font_px)
+	ft.add_theme_color_override("font_color", color)
+	ft.add_theme_color_override("font_outline_color", Color.BLACK)
+	ft.add_theme_constant_override("outline_size", 5)
+	ft.z_index = 100
+	ft.size = Vector2(160, 28)
 	parent.add_child(ft)
-	# Pequena dispersão horizontal para números não se sobreporem.
-	ft.global_position = world_pos + Vector3(randf_range(-0.3, 0.3), 0.0, randf_range(-0.3, 0.3))
+	ft.global_position = world_pos - Vector2(80.0 + randf_range(-8.0, 8.0), 14.0)
 	ft._animate()
 	return ft
 
 
 func _animate() -> void:
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "position:y", position.y + rise_height, lifetime) \
+	var tw: Tween = create_tween().set_parallel(true)
+	tw.tween_property(self, "position:y", position.y - RISE, LIFETIME) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "modulate:a", 0.0, lifetime).set_delay(lifetime * 0.4)
+	tw.tween_property(self, "modulate:a", 0.0, LIFETIME).set_delay(LIFETIME * 0.4)
 	tw.chain().tween_callback(queue_free)

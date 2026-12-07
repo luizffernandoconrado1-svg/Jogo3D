@@ -1,21 +1,28 @@
 ## NPCShop.gd
-## NPC interativo de loja. Um único script cobre os 4 NPCs da cidade via `shop_type`:
+## NPC interativo de loja 2D. Um único script cobre os 4 NPCs da cidade via `shop_type`:
 ##   GENERAL    -> Vendedora Geral (poções HP/MP)
 ##   BLACKSMITH -> Ferreiro (refina +1..+9 com custo e chance de falha)
 ##   ARMOR      -> Mercador de Armaduras (armadura, elmo, calça, luva, bota, escudo)
 ##   WEAPON     -> Mercador de Armas (espada, cajado, arco, leque Lv1)
 ##
-## Árvore (criada automaticamente se faltar):
-## NPCShop (StaticBody3D)   <- este script, grupo "interactable"
-##  ├─ CollisionShape3D
-##  ├─ Visual (Node3D)      <- coloque aqui o modelo do NPC
-##  └─ NameLabel (Label3D)
+## Árvore (o que faltar é criado em código, sem mexer nas posições do editor):
+## NPCShop (StaticBody2D)   <- este script, grupo "interactable"
+##  ├─ CollisionShape2D
+##  ├─ Sprite2D / AnimatedSprite2D [opcional: arte própria; desliga o desenho provisório]
+##  └─ NameLabel (Label)
 class_name NPCShop
-extends StaticBody3D
+extends StaticBody2D
 
 @export var npc_id: String = "npc_general"
-@export var npc_name: String = "Vendedora Geral"
-@export var shop_type: Enums.ShopType = Enums.ShopType.GENERAL
+@export var npc_name: String = "Vendedora Geral":
+	set(v):
+		npc_name = v
+		if _name_label != null:
+			_name_label.text = "[ %s ]" % npc_name
+@export var shop_type: Enums.ShopType = Enums.ShopType.GENERAL:
+	set(v):
+		shop_type = v
+		queue_redraw()
 @export_multiline var greeting: String = "Olá, aventureiro! Dê uma olhada nos meus produtos."
 ## Ids de ItemDatabase. Vazio = estoque padrão do tipo de loja.
 @export var custom_stock: Array[String] = []
@@ -32,6 +39,9 @@ const TYPE_COLORS := {
 	Enums.ShopType.WEAPON: Color(0.8, 0.4, 0.2),
 }
 
+var _name_label: Label
+var _has_custom_art: bool = false
+
 
 func _ready() -> void:
 	add_to_group("interactable")
@@ -41,50 +51,56 @@ func _ready() -> void:
 
 
 func _ensure_nodes() -> void:
-	if get_node_or_null("CollisionShape3D") == null:
-		var cs := CollisionShape3D.new()
-		cs.name = "CollisionShape3D"
-		var cap := CapsuleShape3D.new()
-		cap.radius = 0.45
-		cap.height = 1.9
-		cs.shape = cap
-		cs.position.y = 0.95
+	if get_node_or_null("CollisionShape2D") == null:
+		var cs: CollisionShape2D = CollisionShape2D.new()
+		cs.name = "CollisionShape2D"
+		var rect: RectangleShape2D = RectangleShape2D.new()
+		rect.size = Vector2(56, 22)
+		cs.shape = rect
+		cs.position = Vector2(0, -4)
 		add_child(cs)
-	if get_node_or_null("Visual") == null:
-		var visual := Node3D.new()
-		visual.name = "Visual"
-		add_child(visual)
-		var body := MeshInstance3D.new()
-		var cap_mesh := CapsuleMesh.new()
-		cap_mesh.radius = 0.4
-		cap_mesh.height = 1.8
-		body.mesh = cap_mesh
-		body.position.y = 0.9
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = TYPE_COLORS.get(shop_type, Color.WHITE)
-		body.material_override = mat
-		visual.add_child(body)
-		# Balcão na frente do NPC (+Z) para parecer uma "barraca".
-		var counter := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.0, 1.0, 0.6)
-		counter.mesh = box
-		counter.position = Vector3(0, 0.5, 1.0)
-		var wood := StandardMaterial3D.new()
-		wood.albedo_color = Color(0.45, 0.3, 0.15)
-		counter.material_override = wood
-		visual.add_child(counter)
-	if get_node_or_null("NameLabel") == null:
-		var label := Label3D.new()
-		label.name = "NameLabel"
-		label.text = "[ %s ]" % npc_name
-		label.modulate = Color(1.0, 0.9, 0.4)
-		label.position.y = 2.3
-		label.font_size = 40
-		label.outline_size = 10
-		label.pixel_size = 0.006
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		add_child(label)
+	_has_custom_art = get_node_or_null("Sprite2D") != null or get_node_or_null("AnimatedSprite2D") != null
+
+	_name_label = get_node_or_null("NameLabel") as Label
+	if _name_label == null:
+		_name_label = Label.new()
+		_name_label.name = "NameLabel"
+		_name_label.size = Vector2(220, 20)
+		_name_label.position = Vector2(-110, -92)
+		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_name_label.add_theme_font_size_override("font_size", 14)
+		_name_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+		_name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_name_label.add_theme_constant_override("outline_size", 4)
+		add_child(_name_label)
+	_name_label.text = "[ %s ]" % npc_name
+
+
+## Desenho provisório: NPC atrás de um balcão de madeira.
+func _draw() -> void:
+	if _has_custom_art:
+		return
+	var c: Color = TYPE_COLORS.get(shop_type, Color.WHITE)
+	var skin: Color = Color(0.93, 0.76, 0.62)
+	draw_circle(Vector2(0, -2), 26.0, Color(0, 0, 0, 0.2))           # sombra
+	draw_rect(Rect2(-11, -52, 22, 30), c)                            # corpo
+	draw_circle(Vector2(0, -60), 10.0, skin)                         # cabeça
+	draw_rect(Rect2(-11, -71, 22, 6), c.darkened(0.3))               # chapéu/cabelo
+	draw_rect(Rect2(-30, -24, 60, 22), Color(0.45, 0.3, 0.15))       # balcão
+	draw_rect(Rect2(-30, -24, 60, 4), Color(0.6, 0.42, 0.22))
+	# Ícone do tipo de loja no balcão.
+	match shop_type:
+		Enums.ShopType.GENERAL:
+			draw_circle(Vector2(-12, -28), 5.0, Color(0.9, 0.15, 0.15))
+			draw_circle(Vector2(0, -28), 5.0, Color(0.2, 0.35, 0.95))
+		Enums.ShopType.BLACKSMITH:
+			draw_rect(Rect2(-16, -32, 18, 8), Color(0.25, 0.25, 0.28))   # bigorna
+			draw_line(Vector2(10, -24), Vector2(16, -38), Color(0.5, 0.35, 0.2), 3.0)
+		Enums.ShopType.ARMOR:
+			draw_rect(Rect2(-8, -36, 16, 12), Color(0.6, 0.6, 0.7))
+		Enums.ShopType.WEAPON:
+			draw_line(Vector2(-14, -24), Vector2(4, -42), Color(0.8, 0.8, 0.85), 3.0)
 
 
 # ---------------------------------------------------------------------------
@@ -93,8 +109,8 @@ func _ensure_nodes() -> void:
 ## Chamado pelo Player (botão Interagir).
 func interact(_player: Player) -> void:
 	EventBus.npc_interacted.emit(npc_id)
-	var hud := get_tree().get_first_node_in_group("hud") as GameHUD
-	if hud:
+	var hud: GameHUD = get_tree().get_first_node_in_group("hud") as GameHUD
+	if hud != null:
 		hud.open_shop(self)
 
 
@@ -112,10 +128,10 @@ func get_stock() -> Array[String]:
 # Compra / venda
 # ---------------------------------------------------------------------------
 func buy_item(item_id: String, amount: int = 1) -> bool:
-	var template := ItemDatabase.get_item(item_id)
+	var template: ItemData = ItemDatabase.get_item(item_id)
 	if template == null or not get_stock().has(item_id):
 		return false
-	var price := template.buy_price * amount
+	var price: int = template.buy_price * amount
 	if not GameManager.spend_gold(price):
 		return false
 	if not InventoryManager.add_item(ItemDatabase.create_item(item_id, amount)):
@@ -130,10 +146,10 @@ func buy_item(item_id: String, amount: int = 1) -> bool:
 func sell_item(index: int) -> bool:
 	if not can_buy_from_player:
 		return false
-	var item := InventoryManager.get_item(index)
+	var item: ItemData = InventoryManager.get_item(index)
 	if item == null:
 		return false
-	var value := item.get_sell_price() * item.quantity
+	var value: int = item.get_sell_price() * item.quantity
 	InventoryManager.remove_at(index)
 	GameManager.add_gold(value)
 	EventBus.message("Vendeu: %s (+%d Gold)" % [item.get_display_name(), value], Color.GOLD)
@@ -147,11 +163,11 @@ func sell_item(index: int) -> bool:
 func upgrade_item(item: ItemData) -> String:
 	if shop_type != Enums.ShopType.BLACKSMITH or item == null or not item.can_upgrade():
 		return "error"
-	var cost := item.get_upgrade_cost()
+	var cost: int = item.get_upgrade_cost()
 	if not GameManager.spend_gold(cost):
 		return "error"
-	var chance := item.get_upgrade_chance()
-	var result := "fail"
+	var chance: float = item.get_upgrade_chance()
+	var result: String = "fail"
 	if randf() < chance:
 		item.upgrade_level += 1
 		result = "success"

@@ -1,7 +1,8 @@
 ## GameManager.gd (Autoload)
-## Dono dos dados "persistentes" do personagem: nickname, classe, nível, XP, gold.
-## Também calcula os atributos finais (base da classe + nível + equipamentos) e
-## gerencia troca de cenas e zonas seguras.
+## Dono dos dados do personagem: nickname, classe, nível, XP e gold.
+## Calcula os atributos finais (base da classe + nível + equipamentos) e
+## gerencia troca de cenas e zonas seguras (cidade).
+## Unidades 2D: distâncias e velocidades em PIXELS (1 metro ~ 32 px).
 extends Node
 
 signal stats_changed
@@ -16,7 +17,7 @@ const CHARACTER_CREATION_SCENE := "res://scenes/ui/CharacterCreation.tscn"
 
 ## Atributos base (nível 1) e crescimento por nível de cada classe.
 ## vit = Vitalidade (HP/Defesa) | int = Inteligência (MP/Magia)
-## str = Força (Ataque físico)  | dex = Destreza (Vel. ataque/movimento, ataque do arqueiro)
+## str = Força (Ataque físico)  | dex = Destreza (velocidade, ataque do arqueiro)
 const CLASS_DATA := {
 	Enums.CharClass.WARRIOR: {
 		"name": "Guerreiro",
@@ -26,7 +27,7 @@ const CLASS_DATA := {
 		"hp_base": 150, "mp_base": 30,
 		"attack_stat": "str",
 		"damage_type": Enums.DamageType.PHYSICAL,
-		"attack_range": 2.4, "ranged": false,
+		"attack_range": 60.0, "ranged": false,
 		"color": Color(0.75, 0.25, 0.2),
 	},
 	Enums.CharClass.MAGE: {
@@ -37,7 +38,7 @@ const CLASS_DATA := {
 		"hp_base": 90, "mp_base": 90,
 		"attack_stat": "int",
 		"damage_type": Enums.DamageType.MAGIC,
-		"attack_range": 12.0, "ranged": true,
+		"attack_range": 360.0, "ranged": true,
 		"color": Color(0.3, 0.35, 0.9),
 	},
 	Enums.CharClass.ARCHER: {
@@ -48,7 +49,7 @@ const CLASS_DATA := {
 		"hp_base": 110, "mp_base": 50,
 		"attack_stat": "dex",
 		"damage_type": Enums.DamageType.PHYSICAL,
-		"attack_range": 14.0, "ranged": true,
+		"attack_range": 420.0, "ranged": true,
 		"color": Color(0.25, 0.65, 0.3),
 	},
 	Enums.CharClass.HEALER: {
@@ -59,7 +60,7 @@ const CLASS_DATA := {
 		"hp_base": 110, "mp_base": 80,
 		"attack_stat": "int",
 		"damage_type": Enums.DamageType.MAGIC,
-		"attack_range": 10.0, "ranged": true,
+		"attack_range": 320.0, "ranged": true,
 		"color": Color(0.9, 0.8, 0.35),
 	},
 }
@@ -77,12 +78,13 @@ var player: Player = null
 ## Zonas seguras registradas (cidade). Monstros não entram nelas.
 var safe_zones: Array[SafeZone] = []
 ## Onde o jogador renasce.
-var respawn_position: Vector3 = Vector3.ZERO
+var respawn_position: Vector2 = Vector2.ZERO
 
 
 # ---------------------------------------------------------------------------
 # Criação de personagem
 # ---------------------------------------------------------------------------
+## Personagem novo: Lv 1, 0 XP, 50 Gold, sem equipamentos ("pelado").
 func create_character(nick: String, chosen_class: int) -> void:
 	nickname = nick.strip_edges()
 	char_class = chosen_class
@@ -90,10 +92,11 @@ func create_character(nick: String, chosen_class: int) -> void:
 	xp = 0
 	gold = STARTING_GOLD
 	has_character = true
-	# Nasce "pelado": inventário e equipamentos vazios.
 	InventoryManager.reset()
 	QuestManager.reset()
 	stats_changed.emit()
+	gold_changed.emit(gold)
+	xp_changed.emit(xp, xp_to_next_level())
 
 
 func start_game() -> void:
@@ -103,7 +106,8 @@ func start_game() -> void:
 func get_class_info(c: int = -1) -> Dictionary:
 	if c < 0:
 		c = char_class
-	return CLASS_DATA[c]
+	var info: Dictionary = CLASS_DATA[c]
+	return info
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +116,7 @@ func get_class_info(c: int = -1) -> Dictionary:
 func xp_to_next_level(lv: int = -1) -> int:
 	if lv < 0:
 		lv = level
-	return int(100.0 * pow(lv, 1.6))
+	return int(100.0 * pow(float(lv), 1.6))
 
 
 func add_xp(amount: int) -> void:
@@ -129,17 +133,17 @@ func add_xp(amount: int) -> void:
 	stats_changed.emit()
 
 
-## XP de um monstro ajustada pela diferença de nível (estilo MMORPG clássico).
+## XP de um monstro ajustada pela diferença de nível.
 func calc_kill_xp(base_xp: int, enemy_level: int) -> int:
-	var diff := enemy_level - level
-	var mult := 1.0
+	var diff: int = enemy_level - level
+	var mult: float = 1.0
 	if diff <= -5:
 		mult = 0.1
 	elif diff < 0:
-		mult = 1.0 + diff * 0.15
+		mult = 1.0 + float(diff) * 0.15
 	elif diff > 0:
-		mult = 1.0 + mini(diff, 5) * 0.1
-	return maxi(1, int(base_xp * mult))
+		mult = 1.0 + float(mini(diff, 5)) * 0.1
+	return maxi(1, int(float(base_xp) * mult))
 
 
 # ---------------------------------------------------------------------------
@@ -163,38 +167,35 @@ func spend_gold(amount: int) -> bool:
 # ---------------------------------------------------------------------------
 # Atributos finais
 # ---------------------------------------------------------------------------
-## Calcula os atributos do personagem: classe + nível + equipamentos.
-## Buffs temporários são aplicados pelo Player por cima disto.
+## classe + nível + equipamentos. Buffs temporários são aplicados pelo Player.
 func compute_stats() -> Dictionary:
-	var info := get_class_info()
-	var base: Dictionary = info.base
-	var growth: Dictionary = info.growth
-	var lv_bonus := level - 1
-	var vit: int = base["vit"] + growth["vit"] * lv_bonus
-	var intel: int = base["int"] + growth["int"] * lv_bonus
-	var strength: int = base["str"] + growth["str"] * lv_bonus
-	var dex: int = base["dex"] + growth["dex"] * lv_bonus
-	var primary: int = {"str": strength, "int": intel, "dex": dex}[info.attack_stat]
+	var info: Dictionary = get_class_info()
+	var base: Dictionary = info["base"]
+	var growth: Dictionary = info["growth"]
+	var lv_bonus: int = level - 1
+	var vit: int = int(base["vit"]) + int(growth["vit"]) * lv_bonus
+	var intel: int = int(base["int"]) + int(growth["int"]) * lv_bonus
+	var strength: int = int(base["str"]) + int(growth["str"]) * lv_bonus
+	var dex: int = int(base["dex"]) + int(growth["dex"]) * lv_bonus
+	var attack_stat: String = info["attack_stat"]
+	var primary: int = strength
+	if attack_stat == "int":
+		primary = intel
+	elif attack_stat == "dex":
+		primary = dex
 
-	var s := {
-		"vit": vit, "int": intel, "str": strength, "dex": dex,
-		"max_hp": int(info.hp_base) + vit * 20 + level * 10,
-		"max_mp": int(info.mp_base) + intel * 12 + level * 4,
-		"attack": primary * 2 + strength + level * 2,
-		"magic_attack": intel * 2 + level * 2,
-		"defense": vit + level,
-		"attack_speed": 1.0 + dex * 0.005,
-		"move_speed": 5.5 + dex * 0.02,
-	}
-	# Soma os bônus de equipamentos.
 	var eq: Dictionary = InventoryManager.get_equipment_bonuses()
-	s.attack += eq.attack
-	s.magic_attack += eq.magic_attack
-	s.defense += eq.defense
-	s.max_hp += eq.max_hp
-	s.max_mp += eq.max_mp
-	s.attack_speed *= 1.0 + eq.attack_speed
-	s.move_speed *= 1.0 + eq.move_speed
+	var s: Dictionary = {
+		"vit": vit, "int": intel, "str": strength, "dex": dex,
+		"max_hp": int(info["hp_base"]) + vit * 20 + level * 10 + int(eq["max_hp"]),
+		"max_mp": int(info["mp_base"]) + intel * 12 + level * 4 + int(eq["max_mp"]),
+		"attack": primary * 2 + strength + level * 2 + int(eq["attack"]),
+		"magic_attack": intel * 2 + level * 2 + int(eq["magic_attack"]),
+		"defense": vit + level + int(eq["defense"]),
+		"attack_speed": (1.0 + float(dex) * 0.005) * (1.0 + float(eq["attack_speed"])),
+		# pixels por segundo
+		"move_speed": (170.0 + float(dex) * 1.0) * (1.0 + float(eq["move_speed"])),
+	}
 	return s
 
 
@@ -210,8 +211,8 @@ func unregister_safe_zone(zone: SafeZone) -> void:
 	safe_zones.erase(zone)
 
 
-func is_in_safe_zone(pos: Vector3) -> bool:
-	for zone in safe_zones:
+func is_in_safe_zone(pos: Vector2) -> bool:
+	for zone: SafeZone in safe_zones:
 		if is_instance_valid(zone) and zone.contains_point(pos):
 			return true
 	return false

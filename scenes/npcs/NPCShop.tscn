@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/npcs/NPCShop.gd" id="1_npc"]
 
-[node name="NPCShop" type="StaticBody3D"]
+[node name="NPCShop" type="StaticBody2D"]
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("1_npc")

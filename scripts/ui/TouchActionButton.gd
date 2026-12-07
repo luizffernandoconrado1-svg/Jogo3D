@@ -71,7 +71,7 @@ func _draw() -> void:
 		var steps := 32
 		var start := -PI * 0.5
 		for i in steps + 1:
-			var a := start + TAU * cooldown_ratio * (float(i) / steps)
+			var a: float = start + TAU * cooldown_ratio * (float(i) / steps)
 			pts.append(c + Vector2(cos(a), sin(a)) * r)
 		draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
 	var font := get_theme_default_font()

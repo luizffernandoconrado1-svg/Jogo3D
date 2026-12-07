@@ -1,124 +1,94 @@
 ## LootDrop.gd
-## Drop no chão (Gold ou Item) com etiqueta flutuante.
-## Formas de coletar (pensadas para mobile):
-##   1. Andar por cima (auto-coleta ao encostar);
-##   2. Tocar/clicar na etiqueta ou no objeto (physics picking);
-##   3. Botão de Interação quando estiver perto (grupo "interactable").
+## Drop 2D no chão (Gold ou Item) com etiqueta flutuante.
+## Coleta: andar por cima, tocar/clicar no drop ou usar o botão "Pegar".
 class_name LootDrop
-extends Area3D
+extends Area2D
 
 enum Kind { GOLD, ITEM }
 
 const DESPAWN_TIME := 60.0
-const CLICK_PICKUP_RANGE := 6.0
+const CLICK_PICKUP_RANGE := 200.0
 
 var kind: Kind = Kind.GOLD
 var gold_amount: int = 0
 var item: ItemData = null
-var _collected := false
-var _visual: Node3D
-var _time := 0.0
+var _collected: bool = false
+var _time: float = 0.0
+var _label: Label
 
 
-# ---------------------------------------------------------------------------
-# Fábricas
-# ---------------------------------------------------------------------------
-static func spawn_gold(parent: Node, pos: Vector3, amount: int) -> LootDrop:
-	var d := LootDrop.new()
+static func spawn_gold(parent: Node, pos: Vector2, amount: int) -> LootDrop:
+	var d: LootDrop = LootDrop.new()
 	d.kind = Kind.GOLD
 	d.gold_amount = amount
 	return _place(parent, d, pos)
 
 
-static func spawn_item(parent: Node, pos: Vector3, it: ItemData) -> LootDrop:
-	var d := LootDrop.new()
+static func spawn_item(parent: Node, pos: Vector2, it: ItemData) -> LootDrop:
+	var d: LootDrop = LootDrop.new()
 	d.kind = Kind.ITEM
 	d.item = it
 	return _place(parent, d, pos)
 
 
-static func _place(parent: Node, d: LootDrop, pos: Vector3) -> LootDrop:
+static func _place(parent: Node, d: LootDrop, pos: Vector2) -> LootDrop:
 	parent.add_child(d)
-	# Espalha um pouco os drops ao redor do monstro.
-	d.global_position = pos + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
+	d.global_position = pos + Vector2(randf_range(-28.0, 28.0), randf_range(-16.0, 16.0))
 	return d
 
 
-# ---------------------------------------------------------------------------
-# Ciclo de vida
-# ---------------------------------------------------------------------------
 func _ready() -> void:
 	add_to_group("interactable")
 	collision_layer = Enums.LAYER_LOOT
 	collision_mask = Enums.LAYER_PLAYER
-	input_ray_pickable = true # necessário para tocar/clicar (viewport.physics_object_picking = true)
+	input_pickable = true # tocar/clicar (viewport.physics_object_picking = true)
 
-	var cs := CollisionShape3D.new()
-	var shape := SphereShape3D.new()
-	shape.radius = 0.7
+	var cs: CollisionShape2D = CollisionShape2D.new()
+	var shape: CircleShape2D = CircleShape2D.new()
+	shape.radius = 16.0
 	cs.shape = shape
-	cs.position.y = 0.4
 	add_child(cs)
 
-	_build_visual()
+	_label = Label.new()
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.size = Vector2(180, 20)
+	_label.position = Vector2(-90, -40)
+	_label.add_theme_font_size_override("font_size", 13)
+	_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_label.add_theme_constant_override("outline_size", 4)
+	if kind == Kind.GOLD:
+		_label.text = "%d Gold" % gold_amount
+		_label.add_theme_color_override("font_color", Color.GOLD)
+	else:
+		_label.text = item.get_display_name()
+		var c: Color = Color(0.6, 0.85, 1.0) if item.is_equipment() else Color.WHITE
+		_label.add_theme_color_override("font_color", c)
+	add_child(_label)
+
 	body_entered.connect(_on_body_entered)
 	input_event.connect(_on_input_event)
 	get_tree().create_timer(DESPAWN_TIME).timeout.connect(queue_free)
 
 
-func _build_visual() -> void:
-	_visual = Node3D.new()
-	add_child(_visual)
-	var mesh := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	var label_text := ""
-	var label_color := Color.WHITE
-	if kind == Kind.GOLD:
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.22
-		cyl.bottom_radius = 0.22
-		cyl.height = 0.06
-		mesh.mesh = cyl
-		mesh.rotation_degrees.x = 90.0
-		mat.albedo_color = Color.GOLD
-		mat.metallic = 0.8
-		label_text = "%d Gold" % gold_amount
-		label_color = Color.GOLD
-	else:
-		var box := BoxMesh.new()
-		box.size = Vector3(0.35, 0.35, 0.35)
-		mesh.mesh = box
-		mat.albedo_color = item.placeholder_color
-		label_text = item.get_display_name()
-		label_color = Color(0.6, 0.85, 1.0) if item.is_equipment() else Color.WHITE
-	mat.emission_enabled = true
-	mat.emission = mat.albedo_color * 0.4
-	mesh.material_override = mat
-	mesh.position.y = 0.4
-	_visual.add_child(mesh)
-
-	var label := Label3D.new()
-	label.text = label_text
-	label.modulate = label_color
-	label.font_size = 40
-	label.outline_size = 10
-	label.pixel_size = 0.005
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.position.y = 1.0
-	add_child(label)
-
-
 func _process(delta: float) -> void:
 	_time += delta
-	_visual.rotation.y += delta * 2.0
-	_visual.position.y = sin(_time * 3.0) * 0.08
+	queue_redraw()
 
 
-# ---------------------------------------------------------------------------
-# Coleta
-# ---------------------------------------------------------------------------
-## Chamado pelo botão de Interação do jogador.
+func _draw() -> void:
+	var bob: float = sin(_time * 4.0) * 3.0
+	draw_circle(Vector2(0, 6), 10.0, Color(0, 0, 0, 0.25)) # sombra
+	if kind == Kind.GOLD:
+		draw_circle(Vector2(0, -6 + bob), 9.0, Color.GOLD)
+		draw_circle(Vector2(0, -6 + bob), 5.0, Color(1.0, 0.95, 0.5))
+	else:
+		var c: Color = item.placeholder_color
+		draw_rect(Rect2(-9, -17 + bob, 18, 18), c)
+		draw_rect(Rect2(-9, -17 + bob, 18, 18), Color.WHITE, false, 2.0)
+
+
+## Botão de Interação do jogador.
 func interact(player: Player) -> void:
 	collect(player)
 
@@ -142,18 +112,26 @@ func collect(player: Player) -> void:
 	queue_free()
 
 
-func _on_body_entered(body: Node3D) -> void:
-	if body is Player:
-		collect(body as Player)
+func _on_body_entered(body: Node2D) -> void:
+	var player: Player = body as Player
+	if player != null:
+		collect(player)
 
 
-func _on_input_event(_camera: Node, event: InputEvent, _pos: Vector3, _normal: Vector3, _shape: int) -> void:
-	var pressed := (event is InputEventMouseButton and event.pressed) \
-		or (event is InputEventScreenTouch and event.pressed)
+func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
+	var pressed: bool = false
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	var st: InputEventScreenTouch = event as InputEventScreenTouch
+	if mb != null and mb.pressed:
+		pressed = true
+	elif st != null and st.pressed:
+		pressed = true
 	if not pressed:
 		return
-	var player := GameManager.player
-	if player and player.global_position.distance_to(global_position) <= CLICK_PICKUP_RANGE:
+	var player: Player = GameManager.player
+	if player == null:
+		return
+	if player.global_position.distance_to(global_position) <= CLICK_PICKUP_RANGE:
 		collect(player)
-	elif player:
+	else:
 		EventBus.message("Chegue mais perto para pegar.", Color.ORANGE)

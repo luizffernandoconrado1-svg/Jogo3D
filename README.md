@@ -1,36 +1,46 @@
-# Jogo3D — Protótipo de Action RPG 3D Mobile (Godot 4.7)
+# Jogo2D: protótipo de Action RPG 2D Mobile (Godot 4.7.2)
 
-Action RPG em terceira pessoa no estilo dos MMORPGs clássicos, feito para celular (Android/iOS).
-O protótipo já roda sem nenhum asset externo: todos os modelos são **placeholders** gerados por
-código (caixas e cápsulas), e você pode trocar por modelos `.glb` depois.
+Action RPG **2D top-down** no estilo dos MMORPGs clássicos (inspirado em Metin2), feito para celular (Android/iOS).
+Roda sem nenhum asset externo. Personagens, cães, NPCs e cenário são **desenhos provisórios feitos por código** (`_draw()`), e cada um pode ser trocado por sprites depois.
 
-**Já funciona:**
-- Tela de criação: Nickname e uma das 4 classes (Guerreiro, Mago, Arqueiro, Curandeiro).
-- Cidade segura com muralhas, portão e 4 NPCs: Vendedora Geral, Ferreiro (+1 até +9), Mercador de Armaduras e Mercador de Armas.
-- Zona de caça com Cães Selvagens (Lv 1–3, passivos) e Lobos Alfa (Lv 4–10, agressivos).
-- Joystick virtual, câmera orbital por arraste, combo de 3 golpes, 4 habilidades por classe, interação e poções rápidas.
-- Inventário de 30 slots, 7 slots de equipamento com troca visual (paper doll), loot no chão, XP, level up, gold e missões em cadeia.
+> Esta é a versão 2D do branch 3D `claude/action-rpg-mobile-godot-4pvea9`.
+> Os autoloads e as interfaces foram reaproveitados. Personagem, monstros, NPCs e mapa foram reescritos em 2D.
+
+**O que já funciona:**
+- **Criação de personagem:** Nickname e 4 classes (Guerreiro, Mago, Arqueiro, Curandeiro). Começa na cidade, **sem equipamentos, Lv 1, 0 XP e 50 Gold**.
+- **Jogador** (`CharacterBody2D`):
+  - joystick virtual e teclado;
+  - ataque básico em combo de 3 golpes, com mira automática;
+  - 4 habilidades por classe e botão de interação;
+  - poções rápidas;
+  - **camadas visuais de equipamento**: cada um dos 7 slots aparece por cima do corpo.
+- **Cães** (`CharacterBody2D`), fora da cidade:
+  - Cães Selvagens (Lv 1–3, passivos) e Lobos Alfa (Lv 4–10, agressivos);
+  - IA de patrulha → perseguição → ataque → retorno;
+  - barra de vida simples e nome com nível.
+- **Drop 2D:** XP direto ao jogador, Gold no chão e chance de itens. Coleta encostando, tocando no drop ou com o botão "Pegar".
+- **4 NPCs na cidade:** Vendedora Geral, Ferreiro (+1 a +9 com chance de falha), Mercador de Armaduras e Mercador de Armas.
+- **Missões iniciais:** contador na HUD (ex.: `Cães derrotados: 2/5`) e recompensa de XP e Gold.
 
 ---
 
 ## 1. Como rodar
 
-1. Abra o **Godot 4.7.2** → *Import* → selecione o `project.godot` desta pasta.
+1. Abra o **Godot 4.7.2.stable**, clique em *Import* e selecione o `project.godot`.
 2. Pressione **F5**. A cena inicial é `scenes/ui/CharacterCreation.tscn`.
-3. Para testar o mapa direto, abra `scenes/world/MainWorld.tscn` e pressione **F6** (um Guerreiro "Tester" é criado automaticamente).
+3. Para testar o mapa direto, abra `scenes/world/MainWorld.tscn` e pressione **F6**. Um Guerreiro "Tester" é criado automaticamente.
 
-**Controles no PC** (o mouse simula o toque por causa de `emulate_touch_from_mouse`):
-
-| Ação | Touch | Teclado/Mouse |
+| Ação | Touch | Teclado/Mouse (PC) |
 |---|---|---|
 | Mover | Joystick (metade esquerda da tela) | WASD / setas |
-| Girar câmera | Arrastar na metade direita | Arrastar com o botão direito |
-| Zoom | — | Roda do mouse |
 | Ataque (segure para o combo) | Botão **ATQ** | Espaço / J |
 | Habilidades 1–4 | Botões em arco | 1, 2, 3, 4 |
 | Interagir/Pegar | Botão **Falar/Pegar** | E |
 | Poção HP / MP | Botões **HP / MP** | Q / R |
+| Pegar drop | Tocar no drop | Clicar no drop |
 | Inventário | Botão "Inventário" | I |
+
+No PC, o mouse simula o toque porque `emulate_touch_from_mouse` está ligado.
 
 ---
 
@@ -38,138 +48,114 @@ código (caixas e cápsulas), e você pode trocar por modelos `.glb` depois.
 
 ```
 res://
-├── project.godot                 # Autoloads, renderer Mobile, layers, orientação paisagem
-├── autoloads/                    # Singletons (sempre carregados)
-│   ├── EventBus.gd               # Sinais globais (monstro morto, NPC visitado, mensagens...)
-│   ├── GameManager.gd            # Personagem: nick, classe, nível, XP, gold, atributos, zonas seguras
-│   ├── ItemDatabase.gd           # Catálogo de itens (ItemData) + estoque das lojas + loot
-│   ├── InventoryManager.gd       # Inventário (30 slots) + 7 slots de equipamento
-│   └── QuestManager.gd           # Missões em cadeia e progresso
+├── project.godot                  # Autoloads, renderer Compatibility, layers 2D, paisagem
+├── autoloads/
+│   ├── EventBus.gd                # Sinais globais (monstro morto, NPC visitado, mensagens...)
+│   ├── GameManager.gd             # Personagem: nick, classe, nível, XP, gold, atributos, zonas seguras
+│   ├── ItemDatabase.gd            # Catálogo de ItemData + estoque das lojas + loot
+│   ├── InventoryManager.gd        # Inventário (30) + 7 slots de equipamento
+│   └── QuestManager.gd            # Missões em cadeia e contador
 ├── scripts/
-│   ├── core/Enums.gd             # Classes, slots, tipos de arma/dano/loja, camadas de física
-│   ├── items/ItemData.gd         # Resource base dos itens
+│   ├── core/Enums.gd              # Classes, slots, tipos, camadas de física
+│   ├── items/ItemData.gd          # Resource dos itens (com equip_texture para a camada 2D)
 │   ├── player/
-│   │   ├── Player.gd             # Movimento, atributos, combo, skills, equipamento visual
-│   │   └── OrbitCamera.gd        # Câmera 3ª pessoa (SpringArm3D)
+│   │   ├── Player.gd              # CharacterBody2D: movimento, combate, skills, equipamento
+│   │   └── CharacterLayer.gd      # Uma camada do paper doll 2D (corpo ou peça)
 │   ├── combat/
-│   │   ├── SkillLibrary.gd       # 4 habilidades por classe (dados)
-│   │   └── Projectile.gd         # Flechas / magias
+│   │   ├── SkillLibrary.gd        # 4 habilidades por classe (dados, distâncias em px)
+│   │   └── Projectile.gd          # Flechas / magias (Area2D)
 │   ├── enemies/
-│   │   ├── EnemyDog.gd           # IA dos cães (máquina de estados), dano, drop
-│   │   └── EnemySpawner.gd       # Mantém N monstros por área e os faz renascer
-│   ├── npcs/NPCShop.gd           # Compra, venda e refinamento
+│   │   ├── EnemyDog.gd            # IA dos cães (máquina de estados), barra de vida, drop
+│   │   └── EnemySpawner.gd        # Mantém N cães por área e os faz renascer
+│   ├── npcs/NPCShop.gd            # Compra, venda e refinamento (StaticBody2D)
 │   ├── world/
-│   │   ├── MainWorld.gd          # Monta e conecta o mapa
-│   │   ├── SafeZone.gd           # Área da cidade (monstros não entram)
-│   │   └── LootDrop.gd           # Gold/itens no chão com etiqueta
+│   │   ├── MainWorld.gd           # Monta e conecta o mapa (não é @tool)
+│   │   ├── WorldGround.gd         # Desenho do chão: grama, cidade, estrada
+│   │   ├── SafeZone.gd            # Área retangular da cidade (monstros não entram)
+│   │   └── LootDrop.gd            # Gold/itens no chão com etiqueta
 │   ├── ui/
-│   │   ├── CharacterCreation.gd  # Tela de criação
-│   │   ├── GameHUD.gd            # HUD: barras, gold, missão, mensagens, janelas
-│   │   ├── MobileControls.gd     # Gerencia o multitoque (joystick/botões/câmera)
-│   │   ├── VirtualJoystick.gd
-│   │   ├── TouchActionButton.gd  # Botão circular com recarga
+│   │   ├── CharacterCreation.gd   # Nickname + 4 classes
+│   │   ├── GameHUD.gd             # HUD: barras, gold, missão, mensagens, janelas
+│   │   ├── MobileControls.gd      # Multitoque (joystick + botões)
+│   │   ├── VirtualJoystick.gd     # SEM class_name (carregado com preload)
+│   │   ├── TouchActionButton.gd   # Botão circular com recarga
 │   │   ├── InventoryUI.gd
 │   │   └── ShopUI.gd
-│   └── fx/FloatingText.gd        # Números de dano / textos flutuantes
+│   └── fx/
+│       ├── FloatingText.gd        # Números de dano / textos flutuantes
+│       └── RingEffect.gd          # Círculo de área das habilidades
 ├── scenes/
-│   ├── ui/CharacterCreation.tscn # Cena inicial
-│   ├── world/MainWorld.tscn      # Mapa: cidade + zona de caça
+│   ├── ui/CharacterCreation.tscn  # Cena inicial
+│   ├── world/MainWorld.tscn       # Cidade + zona de caça
 │   ├── player/Player.tscn
 │   ├── enemies/EnemyDog.tscn
 │   └── npcs/NPCShop.tscn
-├── resources/items/              # (opcional) .tres de ItemData criados no editor
-├── assets/{models,textures,audio,fonts}/
-└── docs/MONTAGEM_MAINWORLD.md    # Passo a passo no editor
+├── resources/items/               # (opcional) .tres de ItemData criados no editor
+└── docs/MONTAGEM_MAINWORLD.md     # Passo a passo no editor
 ```
 
 ---
 
-## 3. Arquitetura dos Autoloads (Singletons)
+## 3. Autoloads
 
-Ordem em *Project Settings → Globals → Autoload* (já configurada no `project.godot`):
-
-| # | Nome | Responsabilidade | Principais sinais/funções |
-|---|---|---|---|
-| 1 | `EventBus` | Barramento de eventos que **desacopla** os sistemas | `enemy_killed`, `npc_interacted`, `item_upgraded`, `item_bought`, `notify`, `player_died`, `safe_zone_changed`, `message()` |
-| 2 | `GameManager` | Dados do personagem e regras globais | `create_character()`, `add_xp()`, `add_gold()`, `spend_gold()`, `compute_stats()`, `is_in_safe_zone()`; sinais `level_up`, `gold_changed`, `xp_changed`, `stats_changed` |
-| 3 | `ItemDatabase` | Catálogo de templates `ItemData` | `get_item()`, `create_item()`, `get_shop_stock()`, `roll_loot()` |
-| 4 | `InventoryManager` | Inventário e equipamentos | `add_item()`, `remove_at()`, `use_item()`, `equip_from_inventory()`, `unequip()`, `get_equipment_bonuses()`; sinais `inventory_changed`, `equipment_changed(slot)` |
-| 5 | `QuestManager` | Missões em cadeia | `start_current()`, `get_active_quest()`, `get_progress_text()`; sinais `quest_started`, `quest_progress`, `quest_completed` |
-
-**Fluxo de dados (exemplo: matar um cão)**
-
-```
-EnemyDog._die()
- ├─ GameManager.add_xp()        → level_up / xp_changed → HUD e Player recalculam
- ├─ EventBus.enemy_killed.emit  → QuestManager._advance("kill", "wild_dog") → HUD "Cães derrotados: 3/5"
- └─ LootDrop.spawn_gold/item    → jogador coleta → GameManager.add_gold / InventoryManager.add_item
-```
-
-**Cálculo de atributos:** `GameManager.compute_stats()` = base da classe + crescimento por nível + `InventoryManager.get_equipment_bonuses()`. O `Player` aplica os buffs de habilidades por cima. Sempre que um item é equipado ou refinado, `equipment_changed` faz o Player recalcular os atributos e trocar a malha do slot.
-
----
-
-## 4. Sistemas em detalhe
-
-### Classes (`GameManager.CLASS_DATA`)
-| Classe | Foco | Ataque básico | Habilidades (`SkillLibrary.gd`) |
-|---|---|---|---|
-| Guerreiro | VIT/FOR, muito HP | Corpo a corpo (cone frontal, 3º golpe com knockback) | Golpe Giratório, Investida, Corpo de Aço, Golpe Sísmico |
-| Mago | INT/MP | Projétil mágico (12 m) | Bola de Fogo, Explosão Arcana, Escudo de Mana, Chuva de Meteoros |
-| Arqueiro | DES/velocidade | Flecha física (14 m) | Tiro Repetido, Flecha Perfurante, Passo Ágil, Chuva de Flechas |
-| Curandeiro | INT/suporte | Projétil mágico (10 m) | Cura, Leque Cortante, Bênção, Relâmpago |
-
-O personagem começa **sem equipamentos** (malha base com roupa íntima), **Nível 1, 0 XP e 50 Gold**.
-
-### Itens (`ItemData.gd`)
-- Os 7 slots: Arma, Armadura, Elmo, Calça, Luva, Bota, Escudo (`Enums.EquipSlot`).
-- Restrição por classe (`allowed_classes`) e por nível (`required_level`).
-- Refinamento +1..+9: cada nível soma ~12% do valor base. As chances são 95/90/80/70/60/50/40/30/20%. O custo cresce a cada nível.
-- Tier 1 (Lv1) é vendido nas lojas. Tier 2 (Lv5) só aparece como drop.
-- Para criar um item no editor: *FileSystem → botão direito → New Resource → ItemData*, preencha e salve em `res://resources/items/`. Ele é carregado automaticamente e substitui o item gerado que tiver o mesmo `id`.
-
-### Paper doll (troca visual)
-`Player._update_equipment_visual(slot)` escolhe, nesta ordem:
-1. **Arma/Escudo** com `equip_scene`: instancia dentro de um `BoneAttachment3D` no osso `weapon_bone_name` / `shield_bone_name`.
-2. **Armaduras** com `equip_scene` (.glb com o **mesmo rig**): copia as `MeshInstance3D` (com `Skin`) para dentro do `Skeleton3D` do jogador.
-3. **Armaduras** com `equip_mesh`: cria uma `MeshInstance3D` com `skeleton` apontando para o esqueleto.
-4. Sem arte: cria uma peça provisória colorida.
-
-Quando há um modelo real, as malhas "peladas" chamadas `Base_Torso`, `Base_Hair`, `Base_Legs`, `Base_Hands` e `Base_Feet` são escondidas enquanto o slot correspondente está equipado.
-
-### IA dos monstros (`EnemyDog.gd`)
-```
-IDLE ──timer──► PATROL ──vê jogador (agressivo) ou é atacado──► CHASE ──no alcance──► ATTACK
-  ▲                                                               │                  │
-  └──────── RETURN ◄── jogador na cidade / morto / longe do spawn ─┴──────────────────┘
-qualquer estado ──HP 0──► DEAD (XP + gold + itens no chão, respawn pelo EnemySpawner)
-```
-O monstro nunca entra na `SafeZone`: se o próximo passo cair dentro da cidade, ele volta para o spawn. Ao voltar, recupera todo o HP.
-
-### Missões (`QuestManager.QUESTS`)
-1. Fale com o Mercador de Armas → 2. Compre um equipamento → 3. Elimine 5 Cães Selvagens → 4. Refine um item no Ferreiro → 5. Derrote 5 Lobos Alfa.
-Para adicionar uma missão, basta incluir um dicionário na lista. Os tipos de objetivo são `talk`, `kill`, `buy` e `upgrade`.
-
----
-
-## 5. Camadas de física
-
-| Camada | Uso | Quem colide |
+| # | Nome | Responsabilidade |
 |---|---|---|
-| 1 World | Chão, muralhas, árvores | — |
-| 2 Player | Jogador | máscara: World + NPCs |
-| 3 Enemies | Cães | máscara: World |
-| 4 NPCs | Vendedores | — |
-| 5 Loot | Drops (Area3D) | máscara: Player |
+| 1 | `EventBus` | Sinais globais: `enemy_killed(id, nível, Vector2)`, `npc_interacted`, `item_upgraded`, `item_bought`, `notify`, `player_died`, `safe_zone_changed` |
+| 2 | `GameManager` | `create_character()` (Lv 1, 0 XP, 50 Gold), `add_xp()` com level up, `add_gold()`/`spend_gold()`, `compute_stats()`, `is_in_safe_zone(Vector2)` |
+| 3 | `ItemDatabase` | Itens tier 1 (lojas, Lv1) e tier 2 (drop, Lv5), estoque por loja, `roll_loot()` |
+| 4 | `InventoryManager` | 30 slots, 7 slots de equipamento (Arma, Armadura, Elmo, Calça, Luva, Bota, Escudo), bônus somados |
+| 5 | `QuestManager` | Missões: falar com o Mercador de Armas → comprar equipamento → 5 Cães Selvagens → refinar no Ferreiro → 5 Lobos Alfa |
+
+O fluxo ao matar um cão é este:
+
+```
+EnemyDog._die() → GameManager.add_xp()     → HUD (XP/Level)
+                → EventBus.enemy_killed    → QuestManager → HUD "Cães derrotados: 3/5"
+                → LootDrop.spawn_gold/item → jogador coleta → Gold / Inventário
+```
 
 ---
 
-## 6. Montando a cena no editor
+## 4. Sistemas
 
-Veja **[docs/MONTAGEM_MAINWORLD.md](docs/MONTAGEM_MAINWORLD.md)**: o passo a passo para montar o `MainWorld.tscn` no Godot 4.7.2, trocar os placeholders por modelos e exportar para Android.
+### Camadas visuais de equipamento (paper doll 2D)
+`Player/Visual/Layers` contém uma `CharacterLayer` por parte. A ordem de desenho é:
+`Shield → Body → Pants → Boots → Armor → Gloves → Helmet → Weapon`
 
-## 7. Próximos passos sugeridos
-- `NavigationRegion3D` + `NavigationAgent3D` nos monstros, para desviar de obstáculos.
-- Save/Load com `ConfigFile` ou JSON em `user://`.
-- Modelos `.glb` com animações `idle`, `run`, `attack1-3`, `skill` e `death`. O código já chama esses nomes.
-- Multiplayer com `MultiplayerSynchronizer`, pensando na versão MMO.
+- Ao equipar, a camada do slot aparece com a cor do item. Se o item tiver `equip_texture`, o sprite é desenhado no lugar da forma provisória.
+- Ancoragem dos sprites: armaduras, elmo, calça, luva e bota têm os **pés na origem**. Arma e escudo são **centralizados**. A camada da arma fica na mão (`WEAPON_HAND_POS`).
+- O elmo esconde o cabelo do corpo base. O corpo base é desenhado "pelado", só com roupa íntima.
+- Para arte própria do corpo, adicione `Visual/AnimatedSprite2D` com as animações `idle`, `run`, `attack` e `death`. O corpo provisório some e as camadas de equipamento continuam.
+
+### IA dos cães
+```
+IDLE ──timer──► PATROL ──vê jogador (Alfa) ou é atacado──► CHASE ──no alcance──► ATTACK
+  ▲                                                          │                  │
+  └──── RETURN ◄── jogador na cidade / morto / longe do spawn ┴──────────────────┘
+qualquer estado ──HP 0──► DEAD (XP + gold + itens; o EnemySpawner renasce o cão)
+```
+Os cães nunca entram na `SafeZone`. Ao voltar ao ponto de spawn, recuperam todo o HP.
+
+### Unidades
+Tudo em pixels: ~32 px equivalem a 1 metro. A cidade tem 1280×1280 px, centrada na origem, com o portão ao sul (+Y). O mapa vai de (-3840, -1920) a (3840, 5760).
+
+### Camadas de física 2D
+| Camada | Uso | Máscara |
+|---|---|---|
+| 1 World | Muralhas, árvores, bordas | — |
+| 2 Player | Jogador | World + NPCs |
+| 3 Enemies | Cães | World |
+| 4 NPCs | Vendedores | — |
+| 5 Loot | Drops (Area2D) | Player |
+
+---
+
+## 5. Compatibilidade com Godot 4.7.2
+
+- `VirtualJoystick.gd` **não** usa `class_name`, para não conflitar com classes nativas. O `MobileControls.gd` o carrega com `const VirtualJoystickScript = preload(...)`.
+- Não há inferência `:=` em expressões `Variant`, como acesso a `Dictionary`, elementos de `Array` sem tipo ou `get()`. Esses casos usam tipo explícito (`var x: int = dict["k"]`).
+- Nenhum script é `@tool`. O `MainWorld.gd` só cria e posiciona os nós que **faltam** e nunca move nós já posicionados no editor.
+
+## 6. Montagem no editor
+
+O passo a passo para montar o `MainWorld.tscn` à mão e trocar os desenhos provisórios por sprites está em **[docs/MONTAGEM_MAINWORLD.md](docs/MONTAGEM_MAINWORLD.md)**.

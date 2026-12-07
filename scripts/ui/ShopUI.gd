@@ -155,14 +155,14 @@ func _add_row(list: VBoxContainer, text: String, color: Color, btn_text: String,
 
 func _fill_buy() -> void:
 	_clear(_buy_list)
-	for id in _npc.get_stock():
+	for id: String in _npc.get_stock():
 		var it := ItemDatabase.get_item(id)
 		if it == null:
 			continue
-		var usable := not it.is_equipment() or it.allowed_classes.is_empty() \
+		var usable: bool = not it.is_equipment() or it.allowed_classes.is_empty() \
 			or it.allowed_classes.has(GameManager.char_class)
 		var color := Color.WHITE if usable else Color(0.6, 0.6, 0.6)
-		var info := "%s  [Lv %d]  %s" % [it.display_name, it.required_level, _short_stats(it)]
+		var info: String = "%s  [Lv %d]  %s" % [it.display_name, it.required_level, _short_stats(it)]
 		_add_row(_buy_list, info, color, "Comprar  %d G" % it.buy_price,
 			GameManager.gold >= it.buy_price, _npc.buy_item.bind(id, 1))
 
@@ -191,7 +191,7 @@ func _fill_upgrade() -> void:
 		var eq := InventoryManager.get_equipped(slot)
 		if eq:
 			candidates.append(eq)
-	for it in InventoryManager.items:
+	for it: ItemData in InventoryManager.items:
 		if it != null and it.is_equipment():
 			candidates.append(it)
 	if candidates.is_empty():
@@ -199,14 +199,14 @@ func _fill_upgrade() -> void:
 		l.text = "Você não possui equipamentos para refinar."
 		_upgrade_list.add_child(l)
 		return
-	for it in candidates:
-		var equipped := InventoryManager.equipment.values().has(it)
-		var tag := " (equipado)" if equipped else ""
+	for it: ItemData in candidates:
+		var equipped: bool = InventoryManager.equipment.values().has(it)
+		var tag: String = " (equipado)" if equipped else ""
 		if not it.can_upgrade():
 			_add_row(_upgrade_list, "%s%s — nível máximo" % [it.get_display_name(), tag], Color.GOLD,
 				"MÁX", false, func() -> void: pass)
 			continue
-		var info := "%s%s  →  +%d\nChance: %d%%   Custo: %d Gold" % [it.get_display_name(), tag,
+		var info: String = "%s%s  →  +%d\nChance: %d%%   Custo: %d Gold" % [it.get_display_name(), tag,
 			it.upgrade_level + 1, int(it.get_upgrade_chance() * 100), it.get_upgrade_cost()]
 		_add_row(_upgrade_list, info, Color.WHITE, "Refinar",
 			GameManager.gold >= it.get_upgrade_cost(), _npc.upgrade_item.bind(it))

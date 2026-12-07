@@ -1,8 +1,9 @@
 ## VirtualJoystick.gd
 ## Joystick virtual "flutuante": aparece onde o dedo toca no lado esquerdo da tela.
 ## Não processa input sozinho: o MobileControls repassa os toques (start/drag/release),
-## o que garante multitoque confiável (andar + atacar + girar a câmera ao mesmo tempo).
-class_name VirtualJoystick
+## o que garante multitoque confiável (andar + atacar + usar skills ao mesmo tempo).
+## (Sem class_name de propósito: evita conflito de nome com classes nativas do Godot 4.7.
+## Use: const VirtualJoystickScript = preload("res://scripts/ui/VirtualJoystick.gd"))
 extends Control
 
 @export var radius: float = 110.0
@@ -43,10 +44,10 @@ func start(global_pos: Vector2) -> void:
 func drag(global_pos: Vector2) -> void:
 	if not active:
 		return
-	var offset := (global_pos - global_position) - _center
+	var offset: Vector2 = (global_pos - global_position) - _center
 	offset = offset.limit_length(radius)
 	_knob = _center + offset
-	var v := offset / radius
+	var v: Vector2 = offset / radius
 	output = Vector2.ZERO if v.length() < dead_zone else v
 	queue_redraw()
 
@@ -58,7 +59,7 @@ func release() -> void:
 
 
 func _draw() -> void:
-	var alpha := 0.55 if active else 0.3
+	var alpha: float = 0.55 if active else 0.3
 	draw_circle(_center, radius, Color(0, 0, 0, alpha * 0.6))
 	draw_arc(_center, radius, 0.0, TAU, 48, Color(1, 1, 1, alpha), 3.0, true)
 	draw_circle(_knob, knob_radius, Color(1, 1, 1, alpha + 0.2))

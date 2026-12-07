@@ -51,13 +51,11 @@ const UPGRADE_CHANCES: Array[float] = [0.95, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40,
 @export_group("Refinamento")
 @export_range(0, 9) var upgrade_level: int = 0
 
-@export_group("Visual 3D")
-## Malha SKINNED (mesmo rig do personagem) para armadura/elmo/calça/luva/bota.
-## Será adicionada como filha do Skeleton3D do jogador.
-@export var equip_mesh: Mesh
-## Cena para armas/escudos (anexada a um BoneAttachment3D na mão).
-@export var equip_scene: PackedScene
-## Cor usada pelos modelos provisórios (placeholders) enquanto não há arte 3D.
+@export_group("Visual 2D")
+## Camada visual desenhada sobre o personagem quando equipado (sprite com a mesma
+## âncora do corpo: pés na origem). Vazio = desenho provisório colorido.
+@export var equip_texture: Texture2D
+## Cor usada pelo desenho provisório (placeholder) e pelo ícone na UI.
 @export var placeholder_color: Color = Color.GRAY
 
 
@@ -82,7 +80,7 @@ func get_display_name() -> String:
 
 
 func get_sell_price() -> int:
-	var base := sell_price if sell_price >= 0 else int(buy_price * 0.25)
+	var base: int = sell_price if sell_price >= 0 else int(buy_price * 0.25)
 	# Itens refinados valem mais.
 	return maxi(1, int(base * (1.0 + upgrade_level * 0.25)))
 
@@ -100,7 +98,7 @@ func can_be_equipped_by(char_class: int, level: int) -> bool:
 func _upgraded(value: int) -> int:
 	if value <= 0 or upgrade_level <= 0:
 		return value
-	return value + maxi(upgrade_level, int(round(value * 0.12 * upgrade_level)))
+	return value + maxi(upgrade_level, roundi(float(value) * 0.12 * float(upgrade_level)))
 
 
 func get_attack() -> int:
@@ -166,10 +164,10 @@ func get_tooltip() -> String:
 		lines.append("Slot: %s | Nível req.: %d" % [Enums.slot_display_name(equip_slot), required_level])
 		if not allowed_classes.is_empty():
 			var names: Array[String] = []
-			for c in allowed_classes:
+			for c: int in allowed_classes:
 				names.append(Enums.class_display_name(c))
 			lines.append("Classe: " + ", ".join(names))
-		var b := get_stat_bonuses()
+		var b: Dictionary = get_stat_bonuses()
 		if b.attack > 0: lines.append("Ataque: +%d" % b.attack)
 		if b.magic_attack > 0: lines.append("Ataque Mágico: +%d" % b.magic_attack)
 		if b.defense > 0: lines.append("Defesa: +%d" % b.defense)

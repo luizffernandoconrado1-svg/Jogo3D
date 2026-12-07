@@ -2,7 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/enemies/EnemyDog.gd" id="1_dog"]
 
-[node name="EnemyDog" type="CharacterBody3D"]
+[node name="EnemyDog" type="CharacterBody2D"]
 collision_layer = 4
 collision_mask = 1
+motion_mode = 1
 script = ExtResource("1_dog")

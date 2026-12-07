@@ -67,6 +67,9 @@ const UPGRADE_CHANCES: Array[float] = [0.95, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40,
 ## Opção 2: SpriteFrames com as MESMAS animações do corpo (idle, run, attack, death...).
 ## Suporta sufixos de direção: "run_down", "run_up", "run_side".
 @export var equip_frames: SpriteFrames
+## Opção 0 (recomendada, formato Noru/PixelLab): pasta com <nome>.json + sheets/ ou frames/.
+## Vazio = procura automaticamente em res://assets/noru/equipamentos/<id>.
+@export_dir var sprite_folder: String = ""
 ## Ajuste fino da posição do sprite na camada.
 @export var sprite_offset: Vector2 = Vector2.ZERO
 ## Cor usada pelo desenho provisório (placeholder) e pelo ícone na UI.

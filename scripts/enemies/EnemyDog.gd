@@ -28,6 +28,7 @@ const TYPE_DATA := {
 		"def_base": 1, "def_per_level": 1, "xp_base": 18, "xp_per_level": 8,
 		"gold_min": 2, "gold_max": 8, "walk_speed": 60.0, "run_speed": 140.0,
 		"aggressive": false, "color": Color(0.55, 0.4, 0.25), "scale": 0.9,
+		"sprite_folder": "res://assets/noru/mobs/cao_selvagem",
 	},
 	DogType.ALPHA_WOLF: {
 		"id": "alpha_wolf", "name": "Lobo Alfa", "min_level": 4, "max_level": 10,
@@ -35,6 +36,7 @@ const TYPE_DATA := {
 		"def_base": 4, "def_per_level": 2, "xp_base": 45, "xp_per_level": 15,
 		"gold_min": 8, "gold_max": 25, "walk_speed": 75.0, "run_speed": 165.0,
 		"aggressive": true, "color": Color(0.38, 0.38, 0.45), "scale": 1.2,
+		"sprite_folder": "res://assets/noru/mobs/lobo_alfa",
 	},
 }
 
@@ -48,6 +50,9 @@ const TYPE_DATA := {
 @export var attack_cooldown: float = 1.4
 @export var patrol_radius: float = 200.0
 @export_group("Arte")
+## Pasta de sprites no formato Noru (<pasta>/<nome>.json + sheets/ ou frames/), com
+## idle/walking/running/attack/death em 8 direções. Vazio = TYPE_DATA[tipo]["sprite_folder"].
+@export_dir var sprite_folder: String = ""
 ## Animações do monstro (opcional). Cria o AnimatedSprite2D automaticamente.
 @export var sprite_frames: SpriteFrames
 ## Ajuste da posição do sprite (pés na origem).
@@ -74,6 +79,7 @@ var _color: Color = Color.WHITE
 var _anim_sprite: AnimatedSprite2D
 var _name_label: Label
 var _overlay_active: bool = false
+var _dir_sprite: DirectionalSprite = null
 
 
 func _ready() -> void:
@@ -347,6 +353,15 @@ func _ensure_nodes() -> void:
 		cs.position = Vector2(0, -6)
 		add_child(cs)
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if _anim_sprite == null:
+		var folder: String = sprite_folder if sprite_folder != "" else String(data.get("sprite_folder", ""))
+		var sdata: Dictionary = SpriteSheetLoader.load_folder(folder)
+		if not sdata.is_empty():
+			_dir_sprite = DirectionalSprite.new()
+			_dir_sprite.name = "AnimatedSprite2D"
+			_dir_sprite.setup(sdata)
+			add_child(_dir_sprite)
+			_anim_sprite = _dir_sprite
 	if _anim_sprite == null and sprite_frames != null:
 		_anim_sprite = AnimatedSprite2D.new()
 		_anim_sprite.name = "AnimatedSprite2D"
@@ -428,6 +443,22 @@ func _draw_dog(s: float) -> void:
 
 
 func _play_anim(anim_name: String) -> void:
+	if _dir_sprite != null:
+		var bases: Array[String] = [anim_name, "idle"]
+		match anim_name:
+			"walk": bases = ["walking", "running", "idle"]
+			"run": bases = ["running", "walking", "idle"]
+			"death": bases = ["death"]
+		var dir: String = "west" if _facing_left else "east"
+		if velocity.length() > 5.0:
+			dir = SpriteSheetLoader.direction_from_vector(velocity)
+		elif target != null and is_instance_valid(target):
+			dir = SpriteSheetLoader.direction_from_vector(target.global_position - global_position)
+		if anim_name == "attack" or anim_name == "death":
+			_dir_sprite.restart_dir(bases, dir)
+		else:
+			_dir_sprite.play_dir(bases, dir)
+		return
 	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
 		return
 	var sf: SpriteFrames = _anim_sprite.sprite_frames

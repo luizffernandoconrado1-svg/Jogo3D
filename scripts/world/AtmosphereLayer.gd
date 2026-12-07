@@ -9,7 +9,7 @@ extends CanvasLayer
 const FOG_SHADER := """
 shader_type canvas_item;
 uniform float fog_amount : hint_range(0.0, 1.0) = 0.25;
-uniform float vignette : hint_range(0.0, 2.0) = 0.9;
+uniform float vignette : hint_range(0.0, 2.0) = 0.55;
 uniform vec4 fog_color : source_color = vec4(0.42, 0.46, 0.55, 1.0);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -35,16 +35,16 @@ void fragment() {
 	float f = fbm(q + vec2(TIME * 0.035, TIME * 0.012)) * fbm(q * 0.6 - vec2(TIME * 0.02, 0.0));
 	float fog = smoothstep(0.08, 0.55, f) * fog_amount;
 	float d = distance(UV, vec2(0.5));
-	float vig = clamp(smoothstep(0.32, 0.85, d) * vignette, 0.0, 1.0);
+	float vig = clamp(smoothstep(0.45, 0.9, d) * vignette, 0.0, 1.0);
 	vec3 col = mix(fog_color.rgb, vec3(0.0), vig);
-	COLOR = vec4(col, clamp(fog * (1.0 - vig) + vig * 0.85, 0.0, 0.95));
+	COLOR = vec4(col, clamp(fog * (1.0 - vig) + vig * 0.7, 0.0, 0.85));
 }
 """
 
 const RAIN_DROPS := 170
 
-@export var town_fog: float = 0.14
-@export var wild_fog: float = 0.32
+@export var town_fog: float = 0.06
+@export var wild_fog: float = 0.18
 
 var _fog_rect: ColorRect
 var _fog_mat: ShaderMaterial
@@ -115,8 +115,7 @@ class _Rain extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.13, 0.2, 0.08))
-		var c: Color = Color(0.65, 0.72, 0.85, 0.32)
+		var c: Color = Color(0.7, 0.76, 0.88, 0.22)
 		for d: Vector3 in _drops:
 			draw_line(Vector2(d.x, d.y), Vector2(d.x + d.z * 0.018, d.y - d.z * 0.022), c, 1.0)
 		for sp: Vector3 in _splashes:

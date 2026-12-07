@@ -7,6 +7,8 @@ class_name HudStatusPanel
 extends Control
 
 @export var portrait_texture: Texture2D
+## Recorte da textura usado no medalhão (vazio = textura inteira).
+var portrait_region: Rect2 = Rect2()
 
 var hp: int = 1
 var max_hp: int = 1
@@ -21,7 +23,15 @@ const MEDAL_R := 50.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	custom_minimum_size = Vector2(360, 140)
+	# Retrato real da classe (pacote Noru), se existir.
+	if portrait_texture == null:
+		var info: Dictionary = GameManager.get_class_info()
+		var data: Dictionary = SpriteSheetLoader.load_folder(String(info.get("sprite_folder", "")))
+		if not data.is_empty():
+			portrait_texture = SpriteSheetLoader.portrait_of(data)
+			portrait_region = SpriteSheetLoader.bust_region(data)
 	size = custom_minimum_size
 	GameManager.level_up.connect(func(_lv: int) -> void: queue_redraw())
 
@@ -75,8 +85,12 @@ func _draw() -> void:
 ## Retrato provisório: busto encapuzado na cor da classe (ou a textura definida).
 func _draw_portrait(c: Vector2, r: float) -> void:
 	if portrait_texture != null:
-		var ts: Vector2 = Vector2(r, r) * 2.0
-		draw_texture_rect(portrait_texture, Rect2(c - ts * 0.5, ts), false)
+		var ts: Vector2 = Vector2(r, r) * 1.9
+		draw_circle(c, r, Color(0.1, 0.09, 0.1))
+		if portrait_region.size != Vector2.ZERO:
+			draw_texture_rect_region(portrait_texture, Rect2(c - ts * 0.5, ts), portrait_region)
+		else:
+			draw_texture_rect(portrait_texture, Rect2(c - ts * 0.5, ts), false)
 		return
 	var info: Dictionary = GameManager.get_class_info()
 	var class_color: Color = info["color"]

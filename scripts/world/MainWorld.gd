@@ -21,8 +21,8 @@ const WALL_THICKNESS := 32.0
 const MAP_RECT := Rect2(-3840, -1920, 7680, 7680)
 const WALL_COLOR := Color(0.34, 0.32, 0.34)
 ## Escuridão global (CanvasModulate). Na cidade é um pouco mais clara.
-const TOWN_AMBIENT := Color(0.36, 0.34, 0.42)
-const WILD_AMBIENT := Color(0.22, 0.23, 0.3)
+const TOWN_AMBIENT := Color(0.66, 0.62, 0.7)
+const WILD_AMBIENT := Color(0.46, 0.48, 0.58)
 
 var _entities: Node2D
 var _darkness: CanvasModulate
@@ -321,22 +321,49 @@ func _ensure_decoration() -> void:
 	rng.seed = 12345 # mapa sempre igual
 	var town_area: Rect2 = Rect2(-TOWN_HALF, -TOWN_HALF, TOWN_HALF * 2.0, TOWN_HALF * 2.0).grow(160.0)
 	var graveyard: Vector2 = Vector2(-1700, 1900)
-	var kinds: Array[int] = [Prop.Kind.PINE, Prop.Kind.PINE, Prop.Kind.PINE, Prop.Kind.DEAD_TREE,
-		Prop.Kind.ROCK, Prop.Kind.BUSH, Prop.Kind.BUSH]
-	var placed: int = 0
-	while placed < 150:
-		var p: Vector2 = Vector2(
-			rng.randf_range(MAP_RECT.position.x + 64.0, MAP_RECT.end.x - 64.0),
-			rng.randf_range(MAP_RECT.position.y + 64.0, MAP_RECT.end.y - 64.0))
-		if town_area.has_point(p) or (absf(p.x) < 200.0 and p.y > 0.0) or p.distance_to(graveyard) < 260.0:
-			continue # fora da cidade, longe da estrada e do cemitério
-		var k: int = kinds[rng.randi_range(0, kinds.size() - 1)]
-		var prop: Prop = Prop.new()
-		prop.kind = k as Prop.Kind
-		prop.position = p
-		prop.prop_scale = rng.randf_range(0.85, 1.35)
-		deco.add_child(prop)
-		placed += 1
+	# Composição: bosques fechados (pinheiros) separados por clareiras de caça,
+	# em vez de objetos espalhados ao acaso. As clareiras ficam em volta dos spawners.
+	var clearings: Array[Vector2] = [Vector2(0, 1150), Vector2(-700, 1350), Vector2(700, 1350),
+		Vector2(0, 2560), Vector2(-1120, 3200), Vector2(1120, 3840)]
+	var groves: Array[Vector2] = [
+		Vector2(-1500, 900), Vector2(1500, 900), Vector2(-2400, 1600), Vector2(2300, 1500),
+		Vector2(-1300, -1200), Vector2(1300, -1200), Vector2(0, -1450), Vector2(-2600, -400),
+		Vector2(2600, -500), Vector2(-500, 2050), Vector2(600, 2150), Vector2(-2100, 2900),
+		Vector2(2200, 2800), Vector2(-300, 3650), Vector2(400, 4300), Vector2(-1700, 4300),
+		Vector2(2000, 4500), Vector2(-3000, 3600), Vector2(3000, 3400), Vector2(-1000, 5200),
+		Vector2(1300, 5200),
+	]
+	for g: Vector2 in groves:
+		var trees: int = rng.randi_range(7, 12)
+		for i: int in trees:
+			var p: Vector2 = g + Vector2(rng.randf_range(-260.0, 260.0), rng.randf_range(-170.0, 170.0))
+			if not _free_spot(p, town_area, graveyard, clearings):
+				continue
+			var tree: Prop = Prop.new()
+			tree.kind = Prop.Kind.DEAD_TREE if rng.randf() < 0.15 else Prop.Kind.PINE
+			tree.position = p
+			tree.prop_scale = rng.randf_range(0.95, 1.4)
+			deco.add_child(tree)
+		# Borda do bosque: arbustos e pedras.
+		for i: int in 4:
+			var p2: Vector2 = g + Vector2(rng.randf_range(-320.0, 320.0), rng.randf_range(120.0, 230.0))
+			if not _free_spot(p2, town_area, graveyard, clearings):
+				continue
+			var small: Prop = Prop.new()
+			small.kind = Prop.Kind.ROCK if i % 2 == 0 else Prop.Kind.BUSH
+			small.position = p2
+			small.prop_scale = rng.randf_range(0.8, 1.1)
+			deco.add_child(small)
+	# Fileira de pinheiros fechando o lado de fora das muralhas (moldura da cidade).
+	var x: float = -TOWN_HALF - 120.0
+	while x <= TOWN_HALF + 120.0:
+		for y_edge: float in [-TOWN_HALF - 130.0]:
+			var pine: Prop = Prop.new()
+			pine.kind = Prop.Kind.PINE
+			pine.position = Vector2(x + rng.randf_range(-20.0, 20.0), y_edge + rng.randf_range(-30.0, 30.0))
+			pine.prop_scale = rng.randf_range(1.1, 1.4)
+			deco.add_child(pine)
+		x += 110.0
 
 	# Cemitério com velas
 	for gx: int in 4:
@@ -393,6 +420,20 @@ func _ensure_decoration() -> void:
 # ===========================================================================
 # Utilitários
 # ===========================================================================
+## Ponto livre para decoração: fora da cidade, da estrada, do cemitério e das clareiras.
+func _free_spot(p: Vector2, town_area: Rect2, graveyard: Vector2, clearings: Array[Vector2]) -> bool:
+	if not MAP_RECT.grow(-64.0).has_point(p) or town_area.has_point(p):
+		return false
+	if absf(p.x) < 230.0 and p.y > 0.0:
+		return false
+	if p.distance_to(graveyard) < 280.0:
+		return false
+	for c: Vector2 in clearings:
+		if p.distance_to(c) < 360.0:
+			return false
+	return true
+
+
 func _add_wall(node_name: String, center: Vector2, wall_size: Vector2) -> StoneWall:
 	var w: StoneWall = StoneWall.new()
 	w.name = node_name

@@ -10,7 +10,7 @@ var _nick_edit: LineEdit
 var _error_label: Label
 var _desc_label: Label
 var _class_buttons: Dictionary = {} # classe (int) -> _ClassCard
-var _selected_class: int = Enums.CharClass.WARRIOR
+var _selected_class: int = Enums.CharClass.ARCHER
 
 
 func _ready() -> void:
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_nick_edit = LineEdit.new()
 	_nick_edit.placeholder_text = "Digite seu Nickname"
 	_nick_edit.max_length = NICK_MAX
+	_nick_edit.text = "Conrado"
 	_nick_edit.custom_minimum_size = Vector2(0, 56)
 	_nick_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nick_edit.add_theme_font_size_override("font_size", 22)
@@ -66,6 +67,10 @@ func _ready() -> void:
 		card.class_name_text = String(info["name"])
 		card.class_color = info["color"]
 		card.custom_minimum_size = Vector2(214, 170)
+		var sprite_data: Dictionary = SpriteSheetLoader.load_folder(String(info.get("sprite_folder", "")))
+		if not sprite_data.is_empty():
+			card.portrait = SpriteSheetLoader.portrait_of(sprite_data)
+			card.portrait_region = SpriteSheetLoader.bust_region(sprite_data)
 		card.pressed.connect(_select_class.bind(c))
 		grid.add_child(card)
 		_class_buttons[c] = card
@@ -148,10 +153,14 @@ class _Frame extends PanelContainer:
 class _ClassCard extends Button:
 	var class_name_text: String = ""
 	var class_color: Color = Color.GRAY
+	## Sprite real da classe (pacote Noru), se existir.
+	var portrait: Texture2D = null
+	var portrait_region: Rect2 = Rect2()
 
 	func _ready() -> void:
 		flat = true
 		focus_mode = Control.FOCUS_NONE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var empty: StyleBoxEmpty = StyleBoxEmpty.new()
 		for st: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			add_theme_stylebox_override(st, empty)
@@ -168,7 +177,10 @@ class _ClassCard extends Button:
 		draw_circle(c, 50.0, DarkUI.BRONZE_DARK)
 		draw_circle(c, 46.0, Color(0.05, 0.04, 0.05))
 		draw_arc(c, 47.0, 0.0, TAU, 48, DarkUI.GOLD if sel else DarkUI.BRONZE, 2.0, true)
-		HudStatusPanel.draw_hooded_portrait(self, c, 42.0, class_color)
+		if portrait != null:
+			draw_texture_rect_region(portrait, Rect2(c - Vector2(40, 40), Vector2(80, 80)), portrait_region)
+		else:
+			HudStatusPanel.draw_hooded_portrait(self, c, 42.0, class_color)
 		DarkUI.draw_text_centered(self, Vector2(size.x * 0.5, size.y - 26.0), class_name_text, 20,
 			DarkUI.GOLD if sel else DarkUI.TEXT)
 		if sel:

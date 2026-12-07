@@ -2,7 +2,9 @@
 ## Uma "camada" visual do personagem 2D (paper doll): corpo base ou uma peça de
 ## equipamento. O Player empilha uma camada por slot, na ordem de desenho correta.
 ##
-## Prioridade do visual (pronto para sprites do PixelLab):
+## Prioridade do visual (pronto para sprites do PixelLab / pacote Noru):
+##   0. `sprite_data` (SpriteSheetLoader.load_folder) -> DirectionalSprite em 8 direções
+##      ("idle_south", "running_east"...). É como o corpo do arqueiro é carregado.
 ##   1. `frames` (SpriteFrames)  -> AnimatedSprite2D filho, sincronizado com o corpo.
 ##      Animações: idle, run, attack, death — com sufixo de direção opcional
 ##      ("run_down", "run_up", "run_side"). Sem sufixo, usa a animação base.
@@ -50,7 +52,12 @@ var show_hair: bool = true:
 		show_hair = v
 		queue_redraw()
 
-var _anim: AnimatedSprite2D = null
+## Pasta raiz dos sprites de equipamento: <raiz>/<id_do_item>/<id_do_item>.json + sheets/frames.
+const EQUIP_SPRITE_ROOT := "res://assets/noru/equipamentos"
+
+## Resultado de SpriteSheetLoader.load_folder() (vazio = não usa).
+var sprite_data: Dictionary = {}
+var _anim: DirectionalSprite = null
 var _sheet: Sprite2D = null
 var _sheet_time: float = 0.0
 var _current_anim: String = ""
@@ -59,9 +66,13 @@ var _current_anim: String = ""
 ## Define todos os dados visuais de um ItemData de uma vez.
 func apply_item(item: ItemData) -> void:
 	if item == null:
+		sprite_data = {}
 		frames = null
 		texture = null
 		return
+	# Pasta de sprites do item (formato Noru): ItemData.sprite_folder ou <raiz>/<id>.
+	var folder: String = item.sprite_folder if item.sprite_folder != "" else "%s/%s" % [EQUIP_SPRITE_ROOT, item.id]
+	sprite_data = SpriteSheetLoader.load_folder(folder)
 	color = item.placeholder_color
 	weapon_type = item.weapon_type
 	sheet_hframes = maxi(1, item.sheet_hframes)
@@ -73,21 +84,47 @@ func apply_item(item: ItemData) -> void:
 
 
 func has_sprite() -> bool:
-	return frames != null or texture != null
+	return not sprite_data.is_empty() or frames != null or texture != null
+
+
+## Define o visual a partir de uma pasta já carregada (ex.: corpo do personagem).
+func set_sprite_data(data: Dictionary) -> void:
+	sprite_data = data
+	_apply_sprite()
+
+
+## A camada tem a animação `base` em alguma direção?
+func has_anim_base(base: String) -> bool:
+	return _anim != null and _anim.visible and _anim.has_base(base)
 
 
 func _is_centered_part() -> bool:
 	return part == Part.WEAPON or part == Part.SHIELD
 
 
+func _ensure_anim() -> void:
+	if _anim == null:
+		_anim = DirectionalSprite.new()
+		_anim.name = "Anim"
+		add_child(_anim)
+
+
 func _apply_sprite() -> void:
+	# Pasta no formato Noru (8 direções)
+	if not sprite_data.is_empty():
+		_ensure_anim()
+		_anim.setup(sprite_data)
+		_anim.visible = true
+		if _sheet != null:
+			_sheet.visible = false
+		set_process(false)
+		queue_redraw()
+		return
 	# AnimatedSprite2D (SpriteFrames)
 	if frames != null:
-		if _anim == null:
-			_anim = AnimatedSprite2D.new()
-			_anim.name = "Anim"
-			add_child(_anim)
+		_ensure_anim()
 		_anim.sprite_frames = frames
+		_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_anim.visible = true
 		_anim.centered = true
 		_anim.offset = sprite_offset
@@ -95,7 +132,8 @@ func _apply_sprite() -> void:
 			var ftex: Texture2D = _first_frame(frames)
 			if ftex != null:
 				_anim.offset = Vector2(0, -ftex.get_size().y * 0.5) + sprite_offset
-		play_anim(_current_anim if _current_anim != "" else "idle", "")
+		var idle_list: Array[String] = ["idle"]
+		play_anim(idle_list, "south", "")
 	elif _anim != null:
 		_anim.visible = false
 
@@ -134,11 +172,19 @@ func _process(delta: float) -> void:
 	_sheet.frame = int(_sheet_time * sheet_fps) % total
 
 
-## Chamado pelo Player junto com a animação do corpo. `dir_suffix`: "down", "up" ou "side".
-func play_anim(base_name: String, dir_suffix: String) -> void:
-	_current_anim = base_name
-	if _anim == null or frames == null:
+## Chamado pelo Player junto com a animação do corpo.
+## `bases`: nomes aceitos em ordem (ex.: ["running", "walking", "idle"]);
+## `dir8`: direção de 8 setores; `dir_suffix`: "down"/"up"/"side" (formato antigo).
+func play_anim(bases: Array[String], dir8: String, dir_suffix: String, restart: bool = false) -> void:
+	if bases.is_empty():
 		return
+	_current_anim = bases[0]
+	if _anim == null or not _anim.visible:
+		return
+	var used: String = _anim.restart_dir(bases, dir8) if restart else _anim.play_dir(bases, dir8)
+	if used != "" or frames == null:
+		return
+	var base_name: String = bases[0]
 	var candidates: Array[String] = []
 	if dir_suffix != "":
 		candidates.append("%s_%s" % [base_name, dir_suffix])
@@ -151,6 +197,12 @@ func play_anim(base_name: String, dir_suffix: String) -> void:
 
 
 func _draw() -> void:
+	if not sprite_data.is_empty():
+		if part == Part.BODY:   # sombra suave sob o sprite
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.38))
+			draw_circle(Vector2.ZERO, 18.0, Color(0, 0, 0, 0.45))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if frames != null:
 		return
 	if texture != null:

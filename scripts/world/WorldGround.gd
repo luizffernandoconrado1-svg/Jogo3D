@@ -14,11 +14,11 @@ extends Node2D
 @export var road_length: float = 2600.0
 @export var stone_size: Vector2 = Vector2(40, 28)
 
-const GRASS := Color(0.15, 0.19, 0.13)
-const GRASS_DARK := Color(0.11, 0.15, 0.1)
-const MUD := Color(0.2, 0.16, 0.12)
-const ROAD := Color(0.25, 0.2, 0.15)
-const COBBLE := Color(0.3, 0.29, 0.3)
+const GRASS := Color(0.2, 0.26, 0.17)
+const GRASS_DARK := Color(0.15, 0.2, 0.13)
+const MUD := Color(0.27, 0.21, 0.15)
+const ROAD := Color(0.33, 0.27, 0.2)
+const COBBLE := Color(0.38, 0.36, 0.37)
 const MORTAR := Color(0.12, 0.11, 0.12)
 
 var _tufts: PackedVector2Array = PackedVector2Array()

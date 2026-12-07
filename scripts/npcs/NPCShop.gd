@@ -27,6 +27,8 @@ extends StaticBody2D
 ## Ids de ItemDatabase. Vazio = estoque padrão do tipo de loja.
 @export var custom_stock: Array[String] = []
 @export var can_buy_from_player: bool = true
+## Pasta de sprites do NPC (formato Noru, ex.: res://assets/noru/personagens/priest).
+@export_dir var sprite_folder: String = ""
 @export_group("Ferreiro")
 ## Estilo hardcore: o item é DESTRUÍDO quando o refino falha a partir de +4.
 @export var destroy_item_on_fail: bool = false
@@ -78,6 +80,33 @@ func _ensure_nodes() -> void:
 		cs.position = Vector2(0, -4)
 		add_child(cs)
 	_has_custom_art = get_node_or_null("Sprite2D") != null or get_node_or_null("AnimatedSprite2D") != null
+	# Sprite real (pacote Noru) se `sprite_folder` estiver definido.
+	if not _has_custom_art and sprite_folder != "":
+		var data: Dictionary = SpriteSheetLoader.load_folder(sprite_folder)
+		if not data.is_empty():
+			var spr: DirectionalSprite = DirectionalSprite.new()
+			spr.name = "AnimatedSprite2D"
+			spr.setup(data)
+			add_child(spr)
+			var idle_list: Array[String] = ["idle"]
+			spr.play_dir(idle_list, "south")
+			_has_custom_art = true
+	# Área de toque grande sobre o NPC: tocar com o dedo abre a loja.
+	if get_node_or_null("TapArea") == null:
+		var tap: Area2D = Area2D.new()
+		tap.name = "TapArea"
+		tap.collision_layer = Enums.LAYER_NPCS
+		tap.collision_mask = 0
+		tap.monitoring = false
+		tap.input_pickable = true
+		var tcs: CollisionShape2D = CollisionShape2D.new()
+		var trect: RectangleShape2D = RectangleShape2D.new()
+		trect.size = Vector2(110, 120)
+		tcs.shape = trect
+		tcs.position = Vector2(0, -52)
+		tap.add_child(tcs)
+		add_child(tap)
+		tap.input_event.connect(_on_tap_input)
 	# Lanterna quente sobre o balcão: destaca o NPC no escuro.
 	if get_node_or_null("Lantern") == null:
 		var lantern: TorchLight = TorchLight.new()
@@ -164,6 +193,23 @@ func interact(_player: Player) -> void:
 	var hud: GameHUD = get_tree().get_first_node_in_group("hud") as GameHUD
 	if hud != null:
 		hud.open_shop(self)
+
+
+## Toque/clique no NPC: abre a loja (se longe, o jogador caminha até ele).
+func _on_tap_input(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
+	var pressed: bool = false
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	var st: InputEventScreenTouch = event as InputEventScreenTouch
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		pressed = true
+	elif st != null and st.pressed:
+		pressed = true
+	if not pressed:
+		return
+	get_viewport().set_input_as_handled()
+	var player: Player = GameManager.player
+	if player != null and is_instance_valid(player):
+		player.walk_to_and_interact(self)
 
 
 func get_interact_label() -> String:

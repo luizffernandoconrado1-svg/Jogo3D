@@ -29,6 +29,8 @@ const CLASS_DATA := {
 		"damage_type": Enums.DamageType.PHYSICAL,
 		"attack_range": 60.0, "ranged": false,
 		"color": Color(0.75, 0.25, 0.2),
+		# Sprites (pacote Noru). Se a pasta não existir, usa o desenho provisório.
+		"sprite_folder": "res://assets/noru/personagens/guerreiro_inicial",
 	},
 	Enums.CharClass.MAGE: {
 		"name": "Mago",
@@ -40,6 +42,8 @@ const CLASS_DATA := {
 		"damage_type": Enums.DamageType.MAGIC,
 		"attack_range": 360.0, "ranged": true,
 		"color": Color(0.3, 0.35, 0.9),
+		# Sprites (pacote Noru). Se a pasta não existir, usa o desenho provisório.
+		"sprite_folder": "res://assets/noru/personagens/mago_inicial",
 	},
 	Enums.CharClass.ARCHER: {
 		"name": "Arqueiro",
@@ -51,6 +55,8 @@ const CLASS_DATA := {
 		"damage_type": Enums.DamageType.PHYSICAL,
 		"attack_range": 420.0, "ranged": true,
 		"color": Color(0.25, 0.65, 0.3),
+		# Sprites (pacote Noru). Se a pasta não existir, usa o desenho provisório.
+		"sprite_folder": "res://assets/noru/personagens/arqueiro_veterano",
 	},
 	Enums.CharClass.HEALER: {
 		"name": "Curandeiro",
@@ -62,6 +68,8 @@ const CLASS_DATA := {
 		"damage_type": Enums.DamageType.MAGIC,
 		"attack_range": 320.0, "ranged": true,
 		"color": Color(0.9, 0.8, 0.35),
+		# Sprites (pacote Noru). Se a pasta não existir, usa o desenho provisório.
+		"sprite_folder": "res://assets/noru/personagens/priest",
 	},
 }
 
@@ -83,7 +91,7 @@ var respawn_position: Vector2 = Vector2.ZERO
 var world_bounds: Rect2 = Rect2(-3840, -1920, 7680, 7680)
 var town_bounds: Rect2 = Rect2(-640, -640, 1280, 1280)
 ## Opções visuais.
-var rain_enabled: bool = true
+var rain_enabled: bool = false
 
 
 # ---------------------------------------------------------------------------
@@ -226,4 +234,4 @@ func is_in_safe_zone(pos: Vector2) -> bool:
 ## Usado ao rodar o MainWorld direto pelo editor (F6) sem passar pela criação.
 func ensure_debug_character() -> void:
 	if not has_character:
-		create_character("Tester", Enums.CharClass.WARRIOR)
+		create_character("Conrado", Enums.CharClass.ARCHER)

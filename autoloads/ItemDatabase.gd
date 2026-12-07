@@ -107,7 +107,15 @@ func roll_loot(enemy_level: int) -> Array[ItemData]:
 # ---------------------------------------------------------------------------
 # Construção do catálogo
 # ---------------------------------------------------------------------------
+## Ícones do pacote de arte: res://assets/noru/itens/<id>.png (opcional).
+const ICON_DIR := "res://assets/noru/itens"
+
+
 func _register(item: ItemData) -> void:
+	if item.icon == null:
+		var icon_path: String = "%s/%s.png" % [ICON_DIR, item.id]
+		if ResourceLoader.exists(icon_path):
+			item.icon = load(icon_path) as Texture2D
 	_items[item.id] = item
 
 

@@ -18,11 +18,13 @@ signal interact_pressed
 signal potion_pressed(is_hp: bool)
 ## id: "bag" (inventário), "character", "journal", "options"
 signal menu_pressed(id: String)
+## Direção do joystick de movimento (comprimento 0..1). O Player se conecta a este sinal.
+signal move_input_changed(direction: Vector2)
 
 ## Faixa superior (fração da altura) reservada para a HUD: não inicia o joystick.
 @export var top_reserved: float = 0.3
 ## Fração da largura usada pelo joystick.
-@export var joystick_area: float = 0.38
+@export var joystick_area: float = 0.4
 
 const SKILL_SLOT := 64.0
 const SKILL_GAP := 10.0
@@ -65,6 +67,7 @@ func _build() -> void:
 	joystick = VirtualJoystickScript.new()
 	joystick.name = "VirtualJoystick"
 	add_child(joystick)
+	joystick.moved.connect(func(v: Vector2) -> void: move_input_changed.emit(v))
 
 	for i: int in 4:
 		var b: TouchActionButton = _make_button(TouchActionButton.Shape.SQUARE, "", "bolt", 12)
@@ -291,11 +294,15 @@ func _on_touch_start(index: int, pos: Vector2) -> void:
 			_emit_for_button(b)
 			get_viewport().set_input_as_handled()
 			return
-	if panel_mode or pos.y < size.y * top_reserved:
+	if panel_mode:
 		return
-	if pos.x < size.x * joystick_area and not joystick.active:
+	var near_joy: bool = pos.distance_to(joystick.home_global()) <= joystick.radius * joystick.home_grab_factor
+	if pos.y < size.y * top_reserved and not near_joy:
+		return
+	if (pos.x < size.x * joystick_area or near_joy) and not joystick.active:
 		joystick.start(pos)
 		_touch_owner[index] = "joystick"
+		get_viewport().set_input_as_handled()
 
 
 func _on_touch_drag(index: int, pos: Vector2) -> void:

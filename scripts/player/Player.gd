@@ -53,8 +53,13 @@ const SLOT_TO_PART := {
 @export var auto_target_range_melee: float = 180.0
 @export var interact_range: float = 90.0
 @export var respawn_delay: float = 4.0
+@export_group("Sprites")
+## Pasta de sprites do corpo (formato Noru: <pasta>/<nome>.json + sheets/ ou frames/).
+## Vazio = usa a pasta da classe (GameManager.CLASS_DATA[classe]["sprite_folder"]).
+@export_dir var sprite_folder: String = ""
 @export_group("Câmera")
-@export var camera_zoom: float = 1.25
+## 1.0 mantém a pixel art nítida (sem escala fracionada).
+@export var camera_zoom: float = 1.0
 @export_group("Luz")
 ## Pequena luz quente em volta do jogador (ajuda a ver no escuro fora da cidade).
 @export var player_light_energy: float = 0.55
@@ -90,6 +95,15 @@ var _visual: Node2D
 var _layers_root: Node2D
 var _layers: Dictionary = {}        # CharacterLayer.Part -> CharacterLayer
 var _anim_sprite: AnimatedSprite2D
+## true quando o corpo usa sprites reais (pasta Noru): sem espelhar o Visual,
+## camadas de equipamento só aparecem se também tiverem sprite.
+var _sprite_mode: bool = false
+var _bob_time: float = 0.0
+## Última direção recebida do joystick virtual (MobileControls.move_input_changed).
+var _joystick_dir: Vector2 = Vector2.ZERO
+## Alvo de "andar até" (toque num NPC longe): o jogador caminha e interage ao chegar.
+var _walk_target: Node2D = null
+var _walk_timeout: float = 0.0
 var _name_label: Label
 
 
@@ -133,6 +147,8 @@ func bind_controls(c: MobileControls) -> void:
 	c.skill_pressed.connect(use_skill)
 	c.interact_pressed.connect(interact)
 	c.potion_pressed.connect(_on_potion_pressed)
+	# Joystick virtual -> movimento (ligação explícita).
+	c.move_input_changed.connect(_on_joystick_moved)
 	c.set_skill_labels(skills)
 
 
@@ -173,13 +189,23 @@ func _ensure_nodes() -> void:
 	# Com arte própria (AnimatedSprite2D), o corpo provisório fica escondido.
 	var body_layer: CharacterLayer = _layers[CharacterLayer.Part.BODY]
 	body_layer.visible = _anim_sprite == null
+	# Sprites reais da classe (pasta Noru/PixelLab) na camada do corpo.
+	if _anim_sprite == null:
+		var folder: String = sprite_folder
+		if folder == "":
+			var info: Dictionary = GameManager.get_class_info()
+			folder = String(info.get("sprite_folder", ""))
+		var data: Dictionary = SpriteSheetLoader.load_folder(folder)
+		if not data.is_empty():
+			body_layer.set_sprite_data(data)
+			_sprite_mode = true
 
 	_name_label = get_node_or_null("NameLabel") as Label
 	if _name_label == null:
 		_name_label = Label.new()
 		_name_label.name = "NameLabel"
 		_name_label.size = Vector2(200, 20)
-		_name_label.position = Vector2(-100, -84)
+		_name_label.position = Vector2(-100, -112 if _sprite_mode else -84)
 		_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_name_label.add_theme_font_size_override("font_size", 13)
@@ -326,6 +352,7 @@ func _physics_process(delta: float) -> void:
 			_play_anim("run")
 	elif _attack_timer <= 0.0:
 		_play_anim("idle")
+	_update_bob(delta, dir.length() > 0.05)
 	move_and_slide()
 
 	# Segurar o botão de ataque = combo contínuo.
@@ -394,17 +421,62 @@ func _get_move_input() -> Vector2:
 	if Input.is_physical_key_pressed(KEY_D): v.x += 1.0
 	if Input.is_physical_key_pressed(KEY_W): v.y -= 1.0
 	if Input.is_physical_key_pressed(KEY_S): v.y += 1.0
-	if controls != null:
-		var joy: Vector2 = controls.get_move_vector()
-		if joy.length() > v.length():
-			v = joy
+	var joy: Vector2 = _joystick_dir
+	if controls != null and joy == Vector2.ZERO:
+		joy = controls.get_move_vector()
+	if joy.length() > v.length():
+		v = joy
+	# Andar automático até um NPC tocado (qualquer input manual cancela).
+	if v.length() > 0.05:
+		_walk_target = null
+	elif _walk_target != null:
+		v = _auto_walk_vector()
 	return v.limit_length(1.0)
+
+
+func _on_joystick_moved(direction: Vector2) -> void:
+	_joystick_dir = direction
+
+
+## Toque em um NPC/objeto: interage se estiver perto; senão caminha até ele e interage.
+func walk_to_and_interact(target: Node2D) -> void:
+	if is_dead or target == null:
+		return
+	if global_position.distance_to(target.global_position) <= interact_range + 30.0:
+		_walk_target = null
+		_face_point(target.global_position)
+		target.call("interact", self)
+	elif _walk_target != target:
+		_walk_target = target
+		_walk_timeout = 6.0
+		var label: String = String(target.name)
+		if "npc_name" in target:
+			label = String(target.get("npc_name"))
+		EventBus.message("Indo até %s..." % label, Color(0.85, 0.8, 0.7))
+
+
+func _auto_walk_vector() -> Vector2:
+	_walk_timeout -= get_physics_process_delta_time()
+	if not is_instance_valid(_walk_target) or _walk_timeout <= 0.0:
+		_walk_target = null   # caminho bloqueado: desiste (use o joystick)
+		return Vector2.ZERO
+	var to: Vector2 = _walk_target.global_position + Vector2(0, 40) - global_position
+	if to.length() <= interact_range * 0.8:
+		var t: Node2D = _walk_target
+		_walk_target = null
+		_face_point(t.global_position)
+		t.call("interact", self)
+		return Vector2.ZERO
+	return to.normalized()
 
 
 func _set_facing(dir: Vector2) -> void:
 	if dir.length() < 0.01:
 		return
 	facing = dir.normalized()
+	if _sprite_mode:
+		_visual.scale.x = 1.0   # o DirectionalSprite escolhe a direção / espelha sozinho
+		return
 	# O desenho olha para a direita; espelha quando anda para a esquerda.
 	if facing.x < -0.1:
 		_visual.scale.x = -1.0
@@ -444,7 +516,7 @@ func try_attack() -> void:
 	_combo_reset_timer = _attack_timer + 0.6
 	_combo_step = (_combo_step + 1) % 3
 
-	_play_anim("attack")
+	_play_anim("attack", true)
 	_weapon_swing(step)
 	# O dano sai no "meio" do golpe.
 	get_tree().create_timer(interval * 0.35, false).timeout.connect(_perform_basic_hit.bind(step, target))
@@ -533,7 +605,7 @@ func _execute_skill(sk: Dictionary) -> void:
 	var target: EnemyDog = find_nearest_enemy(skill_range)
 	if target != null:
 		_face_point(target.global_position)
-	_play_anim("attack")
+	_play_anim("cast", true)
 
 	var type: String = sk["type"]
 	var mult: float = float(sk.get("damage_mult", 1.0))
@@ -657,8 +729,8 @@ func die() -> void:
 	is_dead = true
 	hp = 0
 	_emit_bars()
-	_play_anim("death")
-	if _anim_sprite == null:
+	_play_anim("death", true)
+	if _anim_sprite == null and not _body_has("death"):
 		create_tween().tween_property(_visual, "rotation", deg_to_rad(-90.0), 0.3)
 	EventBus.message("Você morreu! Renascendo na cidade...", Color.TOMATO)
 	EventBus.player_died.emit()
@@ -766,8 +838,9 @@ func _update_equipment_visual(slot: int) -> void:
 	if layer == null:
 		return
 	var item: ItemData = InventoryManager.get_equipped(slot)
-	layer.visible = item != null
 	layer.apply_item(item)
+	# Com sprites reais no corpo, peças sem sprite não desenham o placeholder por cima.
+	layer.visible = item != null and (not _sprite_mode or layer.has_sprite())
 	if slot == Enums.EquipSlot.HELMET:
 		var body: CharacterLayer = _layers[CharacterLayer.Part.BODY]
 		body.show_hair = item == null
@@ -779,11 +852,13 @@ func _update_equipment_visual(slot: int) -> void:
 ## Toca uma animação do AnimatedSprite2D (se existir): idle, run, attack, death.
 ## As camadas de equipamento com SpriteFrames tocam a MESMA animação (com sufixo de
 ## direção "_down", "_up" ou "_side" se existir), mantendo o paper doll sincronizado.
-func _play_anim(anim_name: String) -> void:
+func _play_anim(anim_name: String, restart: bool = false) -> void:
 	var suffix: String = get_facing_suffix()
+	var dir8: String = SpriteSheetLoader.direction_from_vector(facing)
+	var bases: Array[String] = _anim_bases(anim_name)
 	for part: int in _layers.keys():
 		var layer: CharacterLayer = _layers[part]
-		layer.play_anim(anim_name, suffix)
+		layer.play_anim(bases, dir8, suffix, restart)
 	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
 		return
 	var sf: SpriteFrames = _anim_sprite.sprite_frames
@@ -795,6 +870,36 @@ func _play_anim(anim_name: String) -> void:
 		_anim_sprite.play(chosen)
 
 
+## Nomes aceitos (em ordem) para cada animação do jogo, no padrão do pacote Noru.
+func _anim_bases(anim_name: String) -> Array[String]:
+	var list: Array[String] = []
+	match anim_name:
+		"run": list = ["running", "walking", "run", "idle"]
+		"attack": list = ["attack", "idle"]
+		"cast": list = ["cast", "attack", "idle"]
+		"death": list = ["death"]
+		_: list = [anim_name, "idle"]
+	return list
+
+
+func _body_has(base: String) -> bool:
+	var body: CharacterLayer = _layers.get(CharacterLayer.Part.BODY) as CharacterLayer
+	return body != null and body.has_anim_base(base)
+
+
+## Sem animação de corrida no sprite: um leve "pulo" ao andar para não parecer deslizar.
+func _update_bob(delta: float, moving: bool) -> void:
+	if not _sprite_mode or _body_has("running") or _body_has("walking"):
+		_layers_root.position.y = 0.0
+		return
+	if moving:
+		_bob_time += delta
+		_layers_root.position.y = -absf(sin(_bob_time * 12.0)) * 3.0
+	else:
+		_bob_time = 0.0
+		_layers_root.position.y = 0.0
+
+
 ## "down", "up" ou "side" de acordo com `facing` (para spritesheets de 3 direções).
 func get_facing_suffix() -> String:
 	if absf(facing.y) > absf(facing.x) * 1.2:
@@ -804,6 +909,8 @@ func get_facing_suffix() -> String:
 
 ## Golpe visual: gira a camada da arma (3º golpe gira o corpo inteiro).
 func _weapon_swing(step: int) -> void:
+	if _sprite_mode:
+		return # a animação "attack" do sprite já mostra o golpe
 	var weapon: CharacterLayer = _layers.get(CharacterLayer.Part.WEAPON) as CharacterLayer
 	var tw: Tween = create_tween()
 	if step == 2:

@@ -1,0 +1,45 @@
+; Engine configuration file.
+; Projeto: Protótipo Action RPG 3D Mobile (estilo MMORPG clássico)
+
+config_version=5
+
+[application]
+
+config/name="Jogo3D - Action RPG Mobile"
+config/description="Protótipo de Action RPG 3D em terceira pessoa para Mobile."
+run/main_scene="res://scenes/ui/CharacterCreation.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+EventBus="*res://autoloads/EventBus.gd"
+GameManager="*res://autoloads/GameManager.gd"
+ItemDatabase="*res://autoloads/ItemDatabase.gd"
+InventoryManager="*res://autoloads/InventoryManager.gd"
+QuestManager="*res://autoloads/QuestManager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[layer_names]
+
+3d_physics/layer_1="World"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="Enemies"
+3d_physics/layer_4="NPCs"
+3d_physics/layer_5="Loot"
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1

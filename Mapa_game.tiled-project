@@ -1,0 +1,121 @@
+{
+  "automappingRulesFile": "",
+  "commands": [],
+  "compatibilityVersion": 1100,
+  "extensionsPath": "extensions",
+  "folders": [
+    "."
+  ],
+  "properties": [],
+  "propertyTypes": [
+    {
+      "id": 1,
+      "name": "MobId",
+      "storageType": "string",
+      "type": "enum",
+      "values": [
+        "human_armored",
+        "infected_dog",
+        "crypt_ghoul",
+        "crypt_thrall",
+        "toskrer",
+        "sinner",
+        "bane_souls",
+        "snyx",
+        "ash_warden",
+        "hunter_rynx",
+        "campari_bald",
+        "jack",
+        "pyong",
+        "cleiton_rasta",
+        "doro",
+        "half_bitelo",
+        "troll_mace",
+        "ash_viper",
+        "sun_baked"
+      ],
+      "valuesAsFlags": false
+    },
+    {
+      "id": 2,
+      "name": "MobPresetId",
+      "storageType": "string",
+      "type": "enum",
+      "values": [
+        "default",
+        "human_armored_default",
+        "infected_dog_default",
+        "crypt_ghoul_default",
+        "crypt_thrall_default",
+        "toskrer_default",
+        "sinner_default",
+        "bane_souls_default",
+        "snyx_default",
+        "ash_warden_default",
+        "hunter_rynx_default",
+        "campari_bald_default",
+        "jack_default",
+        "pyong_default",
+        "cleiton_rasta_default",
+        "doro_default",
+        "half_bitelo_default",
+        "troll_mace_default",
+        "ash_viper_default",
+        "sun_baked_default"
+      ],
+      "valuesAsFlags": false
+    },
+    {
+      "id": 3,
+      "name": "MobFacing",
+      "storageType": "string",
+      "type": "enum",
+      "values": [
+        "south",
+        "south_east",
+        "east",
+        "north_east",
+        "north",
+        "north_west",
+        "west",
+        "south_west"
+      ],
+      "valuesAsFlags": false
+    },
+    {
+      "color": "#ff45b97c",
+      "drawFill": false,
+      "id": 4,
+      "members": [
+        {
+          "name": "enabled",
+          "type": "bool",
+          "value": true
+        },
+        {
+          "name": "facing",
+          "propertyType": "MobFacing",
+          "type": "string",
+          "value": "south"
+        },
+        {
+          "name": "mob_id",
+          "propertyType": "MobId",
+          "type": "string",
+          "value": "human_armored"
+        },
+        {
+          "name": "preset_id",
+          "propertyType": "MobPresetId",
+          "type": "string",
+          "value": "default"
+        }
+      ],
+      "name": "mob_spawn",
+      "type": "class",
+      "useAs": [
+        "object"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+ "nome": "arqueiro_veterano",
+ "categoria": "personagens",
+ "ordem_direcoes": [
+  "south",
+  "south-east",
+  "east",
+  "north-east",
+  "north",
+  "north-west",
+  "west",
+  "south-west"
+ ],
+ "animacoes": {
+  "attack": {
+   "sheet": "sheets/attack.png",
+   "linhas": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros_por_direcao": {
+    "south": 4,
+    "south-east": 5,
+    "east": 5,
+    "north-east": 5,
+    "north": 5,
+    "north-west": 4,
+    "west": 5,
+    "south-west": 5
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  },
+  "cast": {
+   "sheet": "sheets/cast.png",
+   "linhas": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros_por_direcao": {
+    "south": 9,
+    "south-east": 8,
+    "east": 8,
+    "north-east": 8,
+    "north": 8,
+    "north-west": 8,
+    "west": 8,
+    "south-west": 8
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  },
+  "death": {
+   "sheet": "sheets/death.png",
+   "linhas": [
+    "south"
+   ],
+   "quadros_por_direcao": {
+    "south": 9
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 8.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  },
+  "idle": {
+   "sheet": "sheets/idle.png",
+   "linhas": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros_por_direcao": {
+    "south": 8,
+    "south-east": 8,
+    "east": 8,
+    "north-east": 8,
+    "north": 8,
+    "north-west": 8,
+    "west": 8,
+    "south-west": 8
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 5.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  },
+  "running": {
+   "sheet": "sheets/running.png",
+   "linhas": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros_por_direcao": {
+    "south": 8,
+    "south-east": 8,
+    "east": 8,
+    "north-east": 8,
+    "north": 8,
+    "north-west": 8,
+    "west": 8,
+    "south-west": 8
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  },
+  "walking": {
+   "sheet": "sheets/walking.png",
+   "linhas": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros_por_direcao": {
+    "south": 8,
+    "south-east": 8,
+    "east": 8,
+    "north-east": 8,
+    "north": 8,
+    "north-west": 8,
+    "west": 8,
+    "south-west": 8
+   },
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0,
+   "pivo_sugerido": [
+    54,
+    99
+   ]
+  }
+ },
+ "pivo_original": [
+  54,
+  94
+ ],
+ "origem": "atlas do jogo"
+}

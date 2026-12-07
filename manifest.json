@@ -1,0 +1,1273 @@
+{
+ "pacote": "Noru Pacote do Apoiador",
+ "parte": "01_Personagens",
+ "versao": "1.0",
+ "ordem_direcoes": [
+  "south",
+  "south-east",
+  "east",
+  "north-east",
+  "north",
+  "north-west",
+  "west",
+  "south-west"
+ ],
+ "animacoes": [
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial",
+   "animacao": "attack",
+   "arquivo": "personagens/warlock_inicial/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 11,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 25.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial",
+   "animacao": "death",
+   "arquivo": "personagens/warlock_inicial/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial",
+   "animacao": "idle",
+   "arquivo": "personagens/warlock_inicial/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 6
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial",
+   "animacao": "running",
+   "arquivo": "personagens/warlock_inicial/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 14
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial",
+   "animacao": "walking",
+   "arquivo": "personagens/warlock_inicial/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "holding",
+   "arquivo": "personagens/mago_inicial/sheets/holding.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 11,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "attack",
+   "arquivo": "personagens/mago_inicial/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 20.45
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "death",
+   "arquivo": "personagens/mago_inicial/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "reserved_spell",
+   "arquivo": "personagens/mago_inicial/sheets/reserved_spell.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 5,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "running",
+   "arquivo": "personagens/mago_inicial/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 14
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "walking",
+   "arquivo": "personagens/mago_inicial/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_inicial",
+   "animacao": "idle",
+   "arquivo": "personagens/mago_inicial/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 1,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 1
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "defend",
+   "arquivo": "personagens/guerreiro_inicial/sheets/defend.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 11,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 25.71
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "defend_walk",
+   "arquivo": "personagens/guerreiro_inicial/sheets/defend_walk.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "defend_walk_north",
+   "arquivo": "personagens/guerreiro_inicial/sheets/defend_walk_north.png",
+   "direcoes": [
+    "north"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "death",
+   "arquivo": "personagens/guerreiro_inicial/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 11,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 12
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "running",
+   "arquivo": "personagens/guerreiro_inicial/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 14
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "idle",
+   "arquivo": "personagens/guerreiro_inicial/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 6
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_inicial",
+   "animacao": "walking",
+   "arquivo": "personagens/guerreiro_inicial/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "attack",
+   "arquivo": "personagens/shaman_inicial/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 13,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 25.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "ranged",
+   "arquivo": "personagens/shaman_inicial/sheets/ranged.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 7,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 14.58
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "cast",
+   "arquivo": "personagens/shaman_inicial/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 11.25
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "walking",
+   "arquivo": "personagens/shaman_inicial/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "running",
+   "arquivo": "personagens/shaman_inicial/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 14
+  },
+  {
+   "categoria": "personagens",
+   "nome": "shaman_inicial",
+   "animacao": "idle",
+   "arquivo": "personagens/shaman_inicial/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    132,
+    132
+   ],
+   "fps": 6
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "attack",
+   "arquivo": "personagens/arqueiro_veterano/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 5,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "cast",
+   "arquivo": "personagens/arqueiro_veterano/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "death",
+   "arquivo": "personagens/arqueiro_veterano/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "idle",
+   "arquivo": "personagens/arqueiro_veterano/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 5.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "running",
+   "arquivo": "personagens/arqueiro_veterano/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "arqueiro_veterano",
+   "animacao": "walking",
+   "arquivo": "personagens/arqueiro_veterano/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "attack",
+   "arquivo": "personagens/mago_veterano/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 6,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "cast",
+   "arquivo": "personagens/mago_veterano/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "death",
+   "arquivo": "personagens/mago_veterano/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "idle",
+   "arquivo": "personagens/mago_veterano/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 5.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "running",
+   "arquivo": "personagens/mago_veterano/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "mago_veterano",
+   "animacao": "walking",
+   "arquivo": "personagens/mago_veterano/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "attack",
+   "arquivo": "personagens/guerreiro_veterano/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 6,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "cast",
+   "arquivo": "personagens/guerreiro_veterano/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "death",
+   "arquivo": "personagens/guerreiro_veterano/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "defend",
+   "arquivo": "personagens/guerreiro_veterano/sheets/defend.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "defend_walk",
+   "arquivo": "personagens/guerreiro_veterano/sheets/defend_walk.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "idle",
+   "arquivo": "personagens/guerreiro_veterano/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 5.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "running",
+   "arquivo": "personagens/guerreiro_veterano/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "guerreiro_veterano",
+   "animacao": "walking",
+   "arquivo": "personagens/guerreiro_veterano/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    140,
+    120
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "attack",
+   "arquivo": "personagens/warlock_veterano/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "cast",
+   "arquivo": "personagens/warlock_veterano/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "death",
+   "arquivo": "personagens/warlock_veterano/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "idle",
+   "arquivo": "personagens/warlock_veterano/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 5.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "running",
+   "arquivo": "personagens/warlock_veterano/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_veterano",
+   "animacao": "walking",
+   "arquivo": "personagens/warlock_veterano/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    108,
+    108
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "attack",
+   "arquivo": "personagens/priest/sheets/attack.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 6,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "cast",
+   "arquivo": "personagens/priest/sheets/cast.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "death",
+   "arquivo": "personagens/priest/sheets/death.png",
+   "direcoes": [
+    "south"
+   ],
+   "quadros": 9,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 8.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "idle",
+   "arquivo": "personagens/priest/sheets/idle.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 5.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "running",
+   "arquivo": "personagens/priest/sheets/running.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "priest",
+   "animacao": "walking",
+   "arquivo": "personagens/priest/sheets/walking.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 8,
+   "tamanho_quadro": [
+    112,
+    112
+   ],
+   "fps": 10.0
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial_magias",
+   "animacao": "warlock_great",
+   "arquivo": "personagens/warlock_inicial_magias/sheets/warlock_great.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 20,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial_magias",
+   "animacao": "warlock_buff",
+   "arquivo": "personagens/warlock_inicial_magias/sheets/warlock_buff.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 21,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  },
+  {
+   "categoria": "personagens",
+   "nome": "warlock_inicial_magias",
+   "animacao": "warlock_teleport",
+   "arquivo": "personagens/warlock_inicial_magias/sheets/warlock_teleport.png",
+   "direcoes": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+   ],
+   "quadros": 13,
+   "tamanho_quadro": [
+    96,
+    96
+   ],
+   "fps": 10
+  }
+ ]
+}

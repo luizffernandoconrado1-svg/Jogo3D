@@ -1,0 +1,11 @@
+LICENÇA DE USO · Noru · Pacote do Apoiador · 01_Personagens v1.0 · Carlos Wendell (Noru)
+
+PODE: usar em jogos e projetos seus, gratuitos ou comerciais; editar, recolorir e adaptar; usar em vídeos e
+divulgação dos seus projetos. Crédito ("Assets: Noru · Carlos Wendell") é bem-vindo, não obrigatório.
+NÃO PODE: revender, redistribuir ou compartilhar os arquivos dos assets (originais ou editados) como pacote, em
+lojas ou bancos de assets; usar os assets para treinar modelos de IA.
+Os assets foram criados com ajuda de IA generativa (PixelLab) e passaram por acabamento manual.
+
+LICENSE · You MAY use these assets in your own free or commercial games and projects, and edit them. You may NOT resell
+or redistribute the asset files (original or modified) as a pack or in asset stores, nor use them to train AI models.
+Made with the help of generative AI (PixelLab) plus manual finishing.

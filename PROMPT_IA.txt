@@ -1,0 +1,5 @@
+Leia o arquivo AGENTS.md desta pasta de assets (e o manifest.json) antes de qualquer coisa.
+Depois, analise o meu projeto (engine, versão, estrutura de pastas e como os sprites são carregados hoje) e me diga
+o plano para integrar estes assets: onde copiar, como importar (filtro nearest, sem compressão), como montar as
+animações nas 8 direções com o fps do json, e o que muda no meu código. Só implemente depois que eu aprovar.
+Comece pelo personagem jogável e por um mob; o resto segue o mesmo padrão.

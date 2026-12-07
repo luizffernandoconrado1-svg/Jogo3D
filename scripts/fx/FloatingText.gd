@@ -20,7 +20,12 @@ static func spawn(parent: Node, world_pos: Vector2, text_value: String,
 	ft.add_theme_constant_override("outline_size", 5)
 	ft.z_index = 100
 	ft.size = Vector2(160, 28)
-	parent.add_child(ft)
+	# Sem escurecer com a iluminação: usa o WorldOverlay se existir na cena.
+	var overlay: CanvasLayer = WorldOverlay.find(parent.get_tree())
+	if overlay != null:
+		overlay.add_child(ft)
+	else:
+		parent.add_child(ft)
 	ft.global_position = world_pos - Vector2(80.0 + randf_range(-8.0, 8.0), 14.0)
 	ft._animate()
 	return ft

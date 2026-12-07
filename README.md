@@ -21,6 +21,7 @@ Roda sem nenhum asset externo. Personagens, cães, NPCs e cenário são **desenh
 - **Drop 2D:** XP direto ao jogador, Gold no chão e chance de itens. Coleta encostando, tocando no drop ou com o botão "Pegar".
 - **4 NPCs na cidade:** Vendedora Geral, Ferreiro (+1 a +9 com chance de falha), Mercador de Armaduras e Mercador de Armas.
 - **Missões iniciais:** contador na HUD (ex.: `Cães derrotados: 2/5`) e recompensa de XP e Gold.
+- **Visual dark fantasy:** mundo escuro com luzes quentes (tochas, postes, janelas, braseiros), neblina, vinheta e chuva opcional. HUD com medalhão da classe, barras HP/MP/Energia em moldura de bronze, minimapa ornamental, barra de habilidades 1–4 e janela **INVENTÁRIO** com silhuetas dos slots, grelha, peso e Gold.
 
 ---
 
@@ -33,12 +34,13 @@ Roda sem nenhum asset externo. Personagens, cães, NPCs e cenário são **desenh
 | Ação | Touch | Teclado/Mouse (PC) |
 |---|---|---|
 | Mover | Joystick (metade esquerda da tela) | WASD / setas |
-| Ataque (segure para o combo) | Botão **ATQ** | Espaço / J |
-| Habilidades 1–4 | Botões em arco | 1, 2, 3, 4 |
-| Interagir/Pegar | Botão **Falar/Pegar** | E |
-| Poção HP / MP | Botões **HP / MP** | Q / R |
+| Ataque (segure para o combo) | Botão redondo grande (espada), canto inferior direito | Espaço / J |
+| Habilidades 1–4 | Barra central na base da tela | 1, 2, 3, 4 |
+| Interagir/Pegar | Botão **Falar/Pegar** ao lado do ataque | E |
+| Poção HP / MP | Botões de frasco vermelho / azul | Q / R |
 | Pegar drop | Tocar no drop | Clicar no drop |
-| Inventário | Botão "Inventário" | I |
+| Mochila / Personagem / Diário / Opções | 4 atalhos no canto inferior direito | I (ou B) / C / L / Esc |
+| Ver missões | Tocar no rastreador de missão (esquerda) | L |
 
 No PC, o mouse simula o toque porque `emulate_touch_from_mouse` está ligado.
 
@@ -69,18 +71,34 @@ res://
 │   │   └── EnemySpawner.gd        # Mantém N cães por área e os faz renascer
 │   ├── npcs/NPCShop.gd            # Compra, venda e refinamento (StaticBody2D)
 │   ├── world/
-│   │   ├── MainWorld.gd           # Monta e conecta o mapa (não é @tool)
-│   │   ├── WorldGround.gd         # Desenho do chão: grama, cidade, estrada
+│   │   ├── MainWorld.gd           # Monta e conecta o mapa + escuridão (CanvasModulate) (não é @tool)
+│   │   ├── WorldGround.gd         # Chão escuro: grama, lama, estrada com poças, calçamento
+│   │   ├── StoneWall.gd           # Muralha/torre de pedra em visão 3/4 (tijolos e ameias)
+│   │   ├── House.gd               # Casa com telhado, porta e janelas acesas (+ luz)
+│   │   ├── Prop.gd                # Barril, caixote, rocha, pinheiro, árvore morta, túmulo, poço...
+│   │   ├── TorchLight.gd          # Tocha, poste, braseiro e vela com luz cintilante
+│   │   ├── LightFactory.gd        # PointLight2D com textura radial gerada por código
+│   │   ├── AtmosphereLayer.gd     # Neblina + vinheta (shader) e chuva opcional
+│   │   ├── WorldOverlay.gd        # Nomes, barras e textos flutuantes sem escurecer
 │   │   ├── SafeZone.gd            # Área retangular da cidade (monstros não entram)
-│   │   └── LootDrop.gd            # Gold/itens no chão com etiqueta
+│   │   └── LootDrop.gd            # Gold/itens no chão com brilho e etiqueta
 │   ├── ui/
-│   │   ├── CharacterCreation.gd   # Nickname + 4 classes
-│   │   ├── GameHUD.gd             # HUD: barras, gold, missão, mensagens, janelas
-│   │   ├── MobileControls.gd      # Multitoque (joystick + botões)
+│   │   ├── DarkUI.gd              # Paleta, tema e molduras de bronze (estilo dark fantasy)
+│   │   ├── IconPainter.gd         # Ícones desenhados (slots, armas, poções, habilidades, menus)
+│   │   ├── CharacterCreation.gd   # Nickname + 4 classes (cartões com retrato)
+│   │   ├── GameHUD.gd             # Monta toda a HUD e gerencia as janelas
+│   │   ├── HudStatusPanel.gd      # Medalhão da classe, nível, barras HP/MP/Energia
+│   │   ├── MinimapUI.gd           # Minimapa com moldura ornamental
+│   │   ├── MobileControls.gd      # Multitoque: joystick, ataque, barra 1-4, atalhos
 │   │   ├── VirtualJoystick.gd     # SEM class_name (carregado com preload)
-│   │   ├── TouchActionButton.gd   # Botão circular com recarga
-│   │   ├── InventoryUI.gd
-│   │   └── ShopUI.gd
+│   │   ├── TouchActionButton.gd   # Botão redondo/quadrado com ícone e recarga
+│   │   ├── DarkWindow.gd          # Base das janelas: cabeçalho + botão X
+│   │   ├── ItemSlotUI.gd          # Quadrado de item (raridade, +N, quantidade, silhueta)
+│   │   ├── InventoryUI.gd         # INVENTÁRIO: silhuetas, grelha, peso, Gold
+│   │   ├── ShopUI.gd              # Loja / Ferreiro
+│   │   ├── JournalUI.gd           # Diário de missões
+│   │   ├── CharacterUI.gd         # Atributos do personagem
+│   │   └── OptionsUI.gd           # Chuva, voltar ao menu
 │   └── fx/
 │       ├── FloatingText.gd        # Números de dano / textos flutuantes
 │       └── RingEffect.gd          # Círculo de área das habilidades
@@ -100,10 +118,10 @@ res://
 
 | # | Nome | Responsabilidade |
 |---|---|---|
-| 1 | `EventBus` | Sinais globais: `enemy_killed(id, nível, Vector2)`, `npc_interacted`, `item_upgraded`, `item_bought`, `notify`, `player_died`, `safe_zone_changed` |
+| 1 | `EventBus` | Sinais globais: `enemy_killed(id, nível, Vector2)`, `npc_interacted`, `item_upgraded`, `item_bought`, `notify`, `pickup_feed`, `rain_toggled`, `player_died`, `safe_zone_changed` |
 | 2 | `GameManager` | `create_character()` (Lv 1, 0 XP, 50 Gold), `add_xp()` com level up, `add_gold()`/`spend_gold()`, `compute_stats()`, `is_in_safe_zone(Vector2)` |
 | 3 | `ItemDatabase` | Itens tier 1 (lojas, Lv1) e tier 2 (drop, Lv5), estoque por loja, `roll_loot()` |
-| 4 | `InventoryManager` | 30 slots, 7 slots de equipamento (Arma, Armadura, Elmo, Calça, Luva, Bota, Escudo), bônus somados |
+| 4 | `InventoryManager` | 30 slots, 7 slots de equipamento (Arma, Armadura, Elmo, Calça, Luva, Bota, Escudo), bônus somados, peso total (`get_total_weight()`) |
 | 5 | `QuestManager` | Missões: falar com o Mercador de Armas → comprar equipamento → 5 Cães Selvagens → refinar no Ferreiro → 5 Lobos Alfa |
 
 O fluxo ao matar um cão é este:
@@ -122,10 +140,48 @@ EnemyDog._die() → GameManager.add_xp()     → HUD (XP/Level)
 `Player/Visual/Layers` contém uma `CharacterLayer` por parte. A ordem de desenho é:
 `Shield → Body → Pants → Boots → Armor → Gloves → Helmet → Weapon`
 
-- Ao equipar, a camada do slot aparece com a cor do item. Se o item tiver `equip_texture`, o sprite é desenhado no lugar da forma provisória.
+- Ao equipar, a camada do slot aparece com a cor do item. Se o item tiver `equip_frames` ou `equip_texture`, o sprite é usado no lugar da forma provisória (veja *Sprites e spritesheets*).
 - Ancoragem dos sprites: armaduras, elmo, calça, luva e bota têm os **pés na origem**. Arma e escudo são **centralizados**. A camada da arma fica na mão (`WEAPON_HAND_POS`).
 - O elmo esconde o cabelo do corpo base. O corpo base é desenhado "pelado", só com roupa íntima.
 - Para arte própria do corpo, adicione `Visual/AnimatedSprite2D` com as animações `idle`, `run`, `attack` e `death`. O corpo provisório some e as camadas de equipamento continuam.
+
+### Visual dark fantasy (iluminação 2D)
+- **Escuridão:** um `CanvasModulate` chamado `Darkness` escurece o mundo. Na cidade a cor é `TOWN_AMBIENT` (um pouco mais clara); fora dela, `WILD_AMBIENT`. A troca é suave, ligada a `EventBus.safe_zone_changed`.
+- **Luzes quentes:** `TorchLight` (tocha, poste, braseiro, vela) e as janelas das `House` usam `PointLight2D` com textura radial gerada por código (`LightFactory`). Há ainda uma pequena luz no jogador, uma lanterna em cada NPC e um brilho em cada drop.
+- **Atmosfera:** `AtmosphereLayer` (CanvasLayer 3) desenha neblina animada e vinheta com um shader, e a chuva em espaço de tela. A chuva liga e desliga em **Opções**. A neblina fica mais densa fora da cidade.
+- **Legibilidade:** nomes, barras de vida, olhos brilhando dos cães, feixes de itens raros e números de dano são desenhados no `WorldOverlay` (CanvasLayer 2 que acompanha a câmera), que não é escurecido.
+- **Cidade × área externa:** a cidade tem calçamento de pedra, muralhas com ameias, torres no portão, casas com janelas acesas, postes e poço na praça. Fora dela há grama escura com lama, estrada com poças, pinheiros, árvores mortas, rochas, ruínas, um cemitério com velas e postes ao longo da estrada.
+
+### HUD (layout pensado para o polegar)
+| Região | Conteúdo |
+|---|---|
+| Superior esquerdo | Medalhão com retrato da classe, nível em losango, barras HP (vermelha), MP (azul) e Energia (verde); rastreador de missão abaixo |
+| Superior direito | Minimapa em moldura ornamental (o "+" alterna o zoom) e contador de Gold |
+| Base central | Barra de habilidades 1–4 com recarga e, abaixo, uma barra fina de XP |
+| Inferior direito | Ataque (grande), Falar/Pegar, poções HP/MP e os atalhos Mochila, Personagem, Diário e Opções |
+| Esquerda | Joystick virtual (aparece onde o polegar toca) e feed de itens coletados |
+
+O centro da tela fica livre. Com uma janela aberta, o joystick e os botões de combate somem, mas a barra 1–4 e os atalhos continuam funcionando.
+
+**Energia:** cada golpe básico gasta 3 de energia, que regenera 12 por segundo. Sem energia, o golpe não é bloqueado: só fica 60% mais lento.
+
+**Janela INVENTÁRIO:** cabeçalho "INVENTÁRIO" com botão **X**; silhuetas dos 7 slots em volta de um boneco à esquerda; grelha de 30 itens (bordas na cor da raridade, +N e quantidade) à direita; barra de **peso/capacidade** (`InventoryManager.MAX_WEIGHT`); contador de **Gold**; detalhes do item e botões Equipar/Usar/Desequipar. Toque duplo usa ou equipa o item.
+
+### Sprites e spritesheets (PixelLab)
+Tudo está preparado para trocar os desenhos por arte:
+
+| Onde | Campo | Como funciona |
+|---|---|---|
+| Peças dos 7 slots (`ItemData`) | `Equip Frames` (SpriteFrames) | Toca as mesmas animações do corpo (`idle`, `run`, `attack`, `death`), com sufixo de direção opcional `_down`, `_up` ou `_side` |
+| | `Equip Texture` + `Sheet Hframes/Vframes/Fps` | Spritesheet em loop ou imagem única |
+| | `Sprite Offset` | Ajuste fino da posição |
+| | `Icon` | Ícone na grelha do inventário e na loja |
+| Corpo do jogador | `Player/Visual/AnimatedSprite2D` | Mesmas animações e sufixos; o corpo provisório some |
+| Cães | `Sprite Frames` no Inspector do `EnemyDog` (ou um filho `AnimatedSprite2D`) | `idle`, `walk`, `run`, `attack`, `death` (sufixo `_side` opcional) |
+| NPCs e cenário | Filho `Sprite2D`/`AnimatedSprite2D` no `NPCShop` ou no `Prop` | Desliga o desenho provisório |
+| Retrato da HUD | `HudStatusPanel.portrait_texture` | Substitui o busto encapuzado |
+
+Âncora: armaduras, elmo, calça, luva e bota com os **pés na origem**; arma e escudo **centralizados**.
 
 ### IA dos cães
 ```
@@ -154,7 +210,8 @@ Tudo em pixels: ~32 px equivalem a 1 metro. A cidade tem 1280×1280 px, centrada
 
 - `VirtualJoystick.gd` **não** usa `class_name`, para não conflitar com classes nativas. O `MobileControls.gd` o carrega com `const VirtualJoystickScript = preload(...)`.
 - Não há inferência `:=` em expressões `Variant`, como acesso a `Dictionary`, elementos de `Array` sem tipo ou `get()`. Esses casos usam tipo explícito (`var x: int = dict["k"]`).
-- Nenhum script é `@tool`. O `MainWorld.gd` só cria e posiciona os nós que **faltam** e nunca move nós já posicionados no editor.
+- Nenhum script é `@tool`. O `MainWorld.gd` só cria e posiciona os nós que **faltam** e nunca move nós já posicionados no editor. O mesmo vale para luzes (`Light`, `PlayerLight`, `Lantern`, `WindowLight`) e colisões criadas por `TorchLight`, `House`, `StoneWall`, `Prop` e `NPCShop`: se o nó já existir, ele é mantido.
+- As luzes usam o renderer **Compatibility** (bom para celulares). Se o desempenho cair num aparelho fraco, reduza o número de `TorchLight` ou o `light_scale`.
 
 ## 6. Montagem no editor
 

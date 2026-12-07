@@ -8,9 +8,11 @@
 ##   CHASE/ATTACK -> RETURN (jogador fugiu, entrou na cidade ou longe do spawn) -> IDLE
 ##   qualquer -> DEAD (XP direto + gold e chance de itens no chão)
 ##
-## Visual provisório e barra de vida são desenhados em _draw(). Para usar arte própria,
-## adicione um filho "AnimatedSprite2D" (idle/walk/run/attack/death): o desenho do
-## corpo é desligado, mas a barra de vida continua.
+## Visual provisório desenhado em _draw(). Arte própria (PixelLab etc.):
+##  - defina `sprite_frames` no Inspector (idle/walk/run/attack/death, com sufixos
+##    opcionais _down/_up/_side) OU adicione um filho "AnimatedSprite2D".
+## Nome, barra de vida fina e olhos brilhando são desenhados no WorldOverlay (não
+## escurecem com a iluminação); sem overlay, voltam a ser desenhados aqui.
 class_name EnemyDog
 extends CharacterBody2D
 
@@ -45,6 +47,11 @@ const TYPE_DATA := {
 @export var attack_range: float = 42.0
 @export var attack_cooldown: float = 1.4
 @export var patrol_radius: float = 200.0
+@export_group("Arte")
+## Animações do monstro (opcional). Cria o AnimatedSprite2D automaticamente.
+@export var sprite_frames: SpriteFrames
+## Ajuste da posição do sprite (pés na origem).
+@export var sprite_offset: Vector2 = Vector2(0, -20)
 
 var data: Dictionary = {}
 var state: State = State.IDLE
@@ -66,10 +73,12 @@ var _scale: float = 1.0
 var _color: Color = Color.WHITE
 var _anim_sprite: AnimatedSprite2D
 var _name_label: Label
+var _overlay_active: bool = false
 
 
 func _ready() -> void:
 	add_to_group("enemies")
+	add_to_group("overlay_drawable")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = Enums.LAYER_ENEMIES
 	collision_mask = Enums.LAYER_WORLD
@@ -338,6 +347,12 @@ func _ensure_nodes() -> void:
 		cs.position = Vector2(0, -6)
 		add_child(cs)
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if _anim_sprite == null and sprite_frames != null:
+		_anim_sprite = AnimatedSprite2D.new()
+		_anim_sprite.name = "AnimatedSprite2D"
+		_anim_sprite.sprite_frames = sprite_frames
+		_anim_sprite.offset = sprite_offset
+		add_child(_anim_sprite)
 
 	_name_label = get_node_or_null("NameLabel") as Label
 	if _name_label == null:
@@ -371,8 +386,8 @@ func _draw() -> void:
 	var s: float = _scale
 	if _anim_sprite == null:
 		_draw_dog(s)
-	# Barra de vida simples acima da cabeça.
-	if state != State.DEAD:
+	# Barra de vida simples acima da cabeça (só sem WorldOverlay).
+	if state != State.DEAD and not _overlay_active:
 		var w: float = 40.0
 		var top: float = -48.0 * s - 6.0
 		var ratio: float = clampf(float(hp) / float(maxi(1, max_hp)), 0.0, 1.0)
@@ -415,5 +430,35 @@ func _draw_dog(s: float) -> void:
 func _play_anim(anim_name: String) -> void:
 	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
 		return
-	if _anim_sprite.sprite_frames.has_animation(anim_name) and _anim_sprite.animation != anim_name:
-		_anim_sprite.play(anim_name)
+	var sf: SpriteFrames = _anim_sprite.sprite_frames
+	var chosen: String = anim_name
+	if sf.has_animation(anim_name + "_side"):
+		chosen = anim_name + "_side"
+	if sf.has_animation(chosen) and _anim_sprite.animation != chosen:
+		_anim_sprite.play(chosen)
+	_anim_sprite.flip_h = _facing_left
+
+
+## Desenhado pelo WorldOverlay (coordenadas globais, sem escurecer).
+func draw_overlay(ci: CanvasItem) -> void:
+	if not _overlay_active:
+		_overlay_active = true
+		if _name_label != null:
+			_name_label.visible = false
+		queue_redraw()
+	var s: float = _scale
+	var gp: Vector2 = global_position
+	# Olhos brilhando no escuro
+	if state != State.DEAD and _anim_sprite == null:
+		var flip: float = -1.0 if _facing_left else 1.0
+		var head: Vector2 = Vector2(17.0 * flip * s + _lunge * flip, -28.0 * s)
+		var eye: Vector2 = gp + head + Vector2(3.0 * flip * s, -2.0 * s)
+		var glow: Color = Color(1.0, 0.15, 0.1) if dog_type == DogType.ALPHA_WOLF else Color(1.0, 0.7, 0.25)
+		ci.draw_circle(eye, 3.2 * s, Color(glow, 0.25))
+		ci.draw_circle(eye, 1.5 * s, glow)
+	if state == State.DEAD:
+		return
+	var top: float = -48.0 * s - 8.0
+	var ratio: float = float(hp) / float(maxi(1, max_hp))
+	WorldOverlay.draw_thin_bar(ci, gp + Vector2(0, top), 44.0, ratio, Color(0.8, 0.12, 0.1))
+	WorldOverlay.draw_label(ci, gp + Vector2(0, top - 5.0), get_display_name(), 11, _level_color())

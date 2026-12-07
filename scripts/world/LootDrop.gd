@@ -39,6 +39,7 @@ static func _place(parent: Node, d: LootDrop, pos: Vector2) -> LootDrop:
 
 func _ready() -> void:
 	add_to_group("interactable")
+	add_to_group("overlay_drawable")
 	collision_layer = Enums.LAYER_LOOT
 	collision_mask = Enums.LAYER_PLAYER
 	input_pickable = true # tocar/clicar (viewport.physics_object_picking = true)
@@ -66,6 +67,15 @@ func _ready() -> void:
 		_label.add_theme_color_override("font_color", c)
 	add_child(_label)
 
+	# Brilho no chão (dourado para Gold, cor da raridade para itens).
+	var glow_color: Color = Color(1.0, 0.8, 0.35)
+	if kind == Kind.ITEM:
+		glow_color = DarkUI.rarity_color(item.rarity).lightened(0.3)
+	var light: PointLight2D = LightFactory.make_light(glow_color, 0.7, 0.55)
+	light.name = "Glow"
+	light.position = Vector2(0, -6)
+	add_child(light)
+
 	body_entered.connect(_on_body_entered)
 	input_event.connect(_on_input_event)
 	get_tree().create_timer(DESPAWN_TIME).timeout.connect(queue_free)
@@ -74,6 +84,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	queue_redraw()
+
+
+## Etiqueta e feixe de luz desenhados no WorldOverlay (não escurecem).
+func draw_overlay(ci: CanvasItem) -> void:
+	if _label.visible:
+		_label.visible = false
+	var gp: Vector2 = global_position
+	var col: Color = _label.get_theme_color("font_color")
+	if kind == Kind.ITEM and item.rarity > 0:
+		var beam: Color = DarkUI.rarity_color(item.rarity)
+		var pulse: float = 0.5 + 0.5 * sin(_time * 3.0)
+		ci.draw_rect(Rect2(gp + Vector2(-3, -70), Vector2(6, 64)), Color(beam, 0.12 + 0.1 * pulse))
+		ci.draw_rect(Rect2(gp + Vector2(-1, -70), Vector2(2, 64)), Color(beam.lightened(0.4), 0.3 + 0.2 * pulse))
+	WorldOverlay.draw_label(ci, gp + Vector2(0, -28), _label.text, 12, col)
 
 
 func _draw() -> void:
@@ -102,12 +126,13 @@ func collect(player: Player) -> void:
 		return
 	if kind == Kind.GOLD:
 		GameManager.add_gold(gold_amount)
-		EventBus.message("+%d Gold" % gold_amount, Color.GOLD)
+		EventBus.pickup_feed.emit("Gold", "Moedas", gold_amount, DarkUI.GOLD)
 	else:
 		if not InventoryManager.add_item(item):
 			return # inventário cheio: o item continua no chão
 		EventBus.item_picked_up.emit(item)
-		EventBus.message("Você pegou: %s" % item.get_display_name(), Color(0.6, 0.85, 1.0))
+		EventBus.pickup_feed.emit(item.get_display_name(), Enums.slot_display_name(item.equip_slot)
+			if item.is_equipment() else "Consumível", item.quantity, DarkUI.rarity_color(item.rarity).lightened(0.35))
 	_collected = true
 	queue_free()
 

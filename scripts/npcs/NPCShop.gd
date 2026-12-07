@@ -45,9 +45,27 @@ var _has_custom_art: bool = false
 
 func _ready() -> void:
 	add_to_group("interactable")
+	add_to_group("overlay_drawable")
 	collision_layer = Enums.LAYER_NPCS
 	collision_mask = 0
 	_ensure_nodes()
+
+
+## Nome (dourado) + "!" quando o NPC é o alvo da missão ativa. Desenhado no WorldOverlay.
+func draw_overlay(ci: CanvasItem) -> void:
+	if _name_label == null:
+		return
+	if _name_label.visible:
+		_name_label.visible = false
+	var anchor: Vector2 = _name_label.global_position + Vector2(_name_label.size.x * 0.5, 15.0)
+	WorldOverlay.draw_label(ci, anchor, npc_name, 14, DarkUI.GOLD)
+	var q: Dictionary = QuestManager.get_active_quest()
+	if not q.is_empty() and String(q["type"]) == "talk" and String(q["target"]) == npc_id:
+		var bob: float = sin(float(Time.get_ticks_msec()) * 0.006) * 3.0
+		var p: Vector2 = anchor + Vector2(0, -22.0 + bob)
+		DarkUI.draw_diamond(ci, p, 11.0, Color(0.1, 0.07, 0.03))
+		DarkUI.draw_diamond(ci, p, 9.0, DarkUI.GOLD)
+		WorldOverlay.draw_label(ci, p + Vector2(0, 5.0), "!", 15, Color(0.15, 0.08, 0.02))
 
 
 func _ensure_nodes() -> void:
@@ -60,6 +78,15 @@ func _ensure_nodes() -> void:
 		cs.position = Vector2(0, -4)
 		add_child(cs)
 	_has_custom_art = get_node_or_null("Sprite2D") != null or get_node_or_null("AnimatedSprite2D") != null
+	# Lanterna quente sobre o balcão: destaca o NPC no escuro.
+	if get_node_or_null("Lantern") == null:
+		var lantern: TorchLight = TorchLight.new()
+		lantern.name = "Lantern"
+		lantern.kind = TorchLight.Kind.CANDLE
+		lantern.light_scale = 2.4
+		lantern.light_energy = 0.9
+		lantern.position = Vector2(22, -26)
+		add_child(lantern)
 
 	_name_label = get_node_or_null("NameLabel") as Label
 	if _name_label == null:
@@ -82,13 +109,38 @@ func _draw() -> void:
 	if _has_custom_art:
 		return
 	var c: Color = TYPE_COLORS.get(shop_type, Color.WHITE)
-	var skin: Color = Color(0.93, 0.76, 0.62)
-	draw_circle(Vector2(0, -2), 26.0, Color(0, 0, 0, 0.2))           # sombra
-	draw_rect(Rect2(-11, -52, 22, 30), c)                            # corpo
+	var skin: Color = Color(0.8, 0.64, 0.52)
+	var wood: Color = Color(0.3, 0.19, 0.09)
+	var outline: Color = Color(0.03, 0.02, 0.02)
+	draw_set_transform(Vector2(0, -2), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 40.0, Color(0, 0, 0, 0.4))            # sombra
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Barraca: postes e toldo listrado
+	draw_rect(Rect2(-36, -96, 5, 74), wood)
+	draw_rect(Rect2(31, -96, 5, 74), wood)
+	var awning: PackedVector2Array = PackedVector2Array([Vector2(-44, -100), Vector2(44, -100),
+		Vector2(50, -84), Vector2(-50, -84)])
+	draw_colored_polygon(awning, c.darkened(0.45))
+	for i: int in 5:
+		var x0: float = -50.0 + float(i) * 20.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x0 + 4.0, -100), Vector2(x0 + 14.0, -100),
+			Vector2(x0 + 18.0, -84), Vector2(x0 + 8.0, -84)]), c.darkened(0.2))
+	draw_polyline(PackedVector2Array([awning[0], awning[1], awning[2], awning[3], awning[0]]), outline, 2.0)
+	# Personagem (manto com capuz)
+	draw_rect(Rect2(-12, -53, 24, 31), outline)
+	draw_rect(Rect2(-11, -52, 22, 30), c.darkened(0.35))             # corpo
+	draw_circle(Vector2(0, -60), 11.0, outline)
 	draw_circle(Vector2(0, -60), 10.0, skin)                         # cabeça
-	draw_rect(Rect2(-11, -71, 22, 6), c.darkened(0.3))               # chapéu/cabelo
-	draw_rect(Rect2(-30, -24, 60, 22), Color(0.45, 0.3, 0.15))       # balcão
-	draw_rect(Rect2(-30, -24, 60, 4), Color(0.6, 0.42, 0.22))
+	draw_colored_polygon(PackedVector2Array([Vector2(-12, -58), Vector2(-9, -71), Vector2(0, -75),
+		Vector2(9, -71), Vector2(12, -58), Vector2(8, -66), Vector2(-8, -66)]), c.darkened(0.5))  # capuz
+	draw_circle(Vector2(-3, -60), 1.4, Color.BLACK)
+	draw_circle(Vector2(3, -60), 1.4, Color.BLACK)
+	# Balcão
+	draw_rect(Rect2(-31, -25, 62, 24), outline)
+	draw_rect(Rect2(-30, -24, 60, 22), wood)
+	draw_rect(Rect2(-30, -24, 60, 4), wood.lightened(0.15))
+	for x: float in [-20.0, 0.0, 20.0]:
+		draw_line(Vector2(x, -20), Vector2(x, -2), wood.darkened(0.4), 1.0)
 	# Ícone do tipo de loja no balcão.
 	match shop_type:
 		Enums.ShopType.GENERAL:

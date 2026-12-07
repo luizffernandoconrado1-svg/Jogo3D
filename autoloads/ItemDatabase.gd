@@ -129,6 +129,7 @@ func _build_consumables() -> void:
 		it.stackable = true
 		it.max_stack = 200
 		it.placeholder_color = d[5]
+		it.weight = 0.2
 		_register(it)
 
 
@@ -156,6 +157,8 @@ func _build_weapons() -> void:
 			it.attack_speed_bonus = d[5]
 			it.buy_price = int(d[6] * t.price_mult)
 			it.placeholder_color = Color(0.75, 0.75, 0.8) if t.tier == 1 else Color(0.55, 0.8, 1.0)
+			it.rarity = 0 if t.tier == 1 else 2
+			it.weight = 4.0
 			it.description = "Arma inicial." if t.tier == 1 else "Arma reforçada, encontrada em monstros."
 			_register(it)
 
@@ -188,6 +191,8 @@ func _build_armor_sets() -> void:
 				it.move_speed_bonus = p[6]
 				it.buy_price = int(p[7] * t.price_mult)
 				it.placeholder_color = class_color.darkened(0.2 if t.tier == 1 else 0.0)
+				it.rarity = 0 if t.tier == 1 else 1
+				it.weight = 6.0 if p[0] == "armor" else 2.5
 				_register(it)
 	# Escudo: universal (todas as classes).
 	for t in TIERS:
@@ -201,6 +206,8 @@ func _build_armor_sets() -> void:
 		sh.bonus_hp = int(15 * t.mult)
 		sh.buy_price = int(25 * t.price_mult)
 		sh.placeholder_color = Color(0.55, 0.35, 0.15) if t.tier == 1 else Color(0.6, 0.6, 0.65)
+		sh.rarity = 0 if t.tier == 1 else 1
+		sh.weight = 5.0
 		_register(sh)
 
 

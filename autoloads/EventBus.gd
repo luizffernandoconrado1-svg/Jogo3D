@@ -16,6 +16,11 @@ signal item_picked_up(item: ItemData)
 ## Mensagem genérica para o log/notificações do HUD.
 @warning_ignore("unused_signal")
 signal notify(text: String, color: Color)
+## Feed de coleta (canto esquerdo da HUD): título, subtítulo, quantidade e cor.
+@warning_ignore("unused_signal")
+signal pickup_feed(title: String, subtitle: String, amount: int, color: Color)
+@warning_ignore("unused_signal")
+signal rain_toggled(enabled: bool)
 @warning_ignore("unused_signal")
 signal player_died
 @warning_ignore("unused_signal")

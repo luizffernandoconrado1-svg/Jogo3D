@@ -34,26 +34,43 @@ O `MainWorld.gd` tem dois modos:
 
 ```
 Town (Node2D)
- ├─ TownSafeZone (Area2D) [SafeZone.gd]  Size = (1280, 1280)
- ├─ WallNorth / WallWest / WallEast (StaticBody2D, layer 1)
- ├─ WallSouthL / WallSouthR (StaticBody2D)  ← vão de 256 px no meio = PORTÃO
- └─ GateTower x2
+ └─ TownSafeZone (Area2D) [SafeZone.gd]  Size = (1280, 1280)
 ```
 1. Crie um `Node2D` chamado **`Town`** em (0, 0).
 2. Adicione um **`Area2D`** chamado `TownSafeZone`, anexe `SafeZone.gd` e defina `Size` = (1280, 1280). Se não houver `CollisionShape2D`, o script cria um do mesmo tamanho. A IA dos cães usa `contains_point()` para nunca entrar na cidade.
-3. Cada muralha é um `StaticBody2D` (camada 1) com um `CollisionShape2D` (`RectangleShape2D`) e um visual (`Sprite2D`, `ColorRect` ou tiles).
+3. As muralhas, casas e luzes ficam em `Entities/Buildings` (Passo 4), para o jogador poder passar **atrás** delas.
 
 ## Passo 4: entidades com ordenação por Y
 
 ```
 Entities (Node2D)  ← Y Sort Enabled = ON
+ ├─ Buildings (Node2D, Y Sort ON)
+ │   ├─ WallNorth / WallWest / WallEast   (StaticBody2D [StoneWall.gd], Wall Size p.ex. (1312, 32))
+ │   ├─ WallSouthL / WallSouthR           ← vão de 256 px no meio = PORTÃO
+ │   ├─ GateTower x2                      (StoneWall, Is Tower = ON, Wall Height 104)
+ │   ├─ House0..House8                    (StaticBody2D [House.gd], origem = base da fachada)
+ │   ├─ TorchLight (tochas, postes, braseiros)
+ │   └─ Prop (poço, barris, caixotes, carroça, placa)
  ├─ NPCs (Node2D, Y Sort ON)
  ├─ Spawners (Node2D, Y Sort ON)
- ├─ Decoration (Node2D, Y Sort ON)  (árvores: StaticBody2D com a origem na base do tronco)
+ ├─ Decoration (Node2D, Y Sort ON)  (Prop: pinheiros, árvores mortas, rochas, túmulos; postes da estrada)
  └─ Player (Player.tscn)
 ```
+- `StoneWall`, `House` e `Prop` criam o próprio `CollisionShape2D` só se ele não existir. `House` e `TorchLight` criam a própria `PointLight2D` (`WindowLight` / `Light`) só se ela não existir. Ajuste à vontade no Inspector.
 - `Entities` precisa ser o **último** nó 2D, para ficar por cima do chão e das muralhas. O script move só esse nó para o fim da lista.
 - Deixe a **origem de cada sprite nos pés**. É assim que o Y-Sort decide quem fica na frente.
+
+## Passo 4b: iluminação e atmosfera
+
+São criados pelo `MainWorld.gd` se não existirem (mesmo com `Auto Build Missing` desligado):
+
+| Nó | Tipo | Função |
+|---|---|---|
+| `Darkness` | `CanvasModulate` | Escurece o mundo. Cores em `MainWorld.TOWN_AMBIENT` / `WILD_AMBIENT` |
+| `WorldOverlay` | `CanvasLayer` [WorldOverlay.gd] | Nomes, barras e números de dano sem escurecer |
+| `Atmosphere` | `CanvasLayer` [AtmosphereLayer.gd] | Neblina + vinheta (shader) e chuva |
+
+Para adicionar uma luz, crie um `Node2D` com `TorchLight.gd` e escolha `Kind` (WALL_TORCH, LAMP_POST, BRAZIER, CANDLE ou LIGHT_ONLY), `Light Color`, `Light Energy` e `Light Scale` (1.0 = 256 px de diâmetro).
 
 ## Passo 5: NPCs
 
@@ -91,7 +108,7 @@ Use `Spawn Radius` entre 220 e 300 px e `Respawn Time` de 10 s. Mantenha todos o
 
 1. Um **`Marker2D`** chamado **`PlayerSpawn`** em (0, 160), dentro da cidade. É também o ponto de renascimento.
 2. (Opcional) Instancie `Player.tscn` como `Entities/Player`. Se ele já existir, **não é reposicionado**. A câmera (`Camera2D`) é criada dentro do Player, e seu zoom é o `Camera Zoom` do Inspector.
-3. (Opcional) Um **`CanvasLayer`** chamado **`HUD`** com `GameHUD.gd`. O HUD cria o joystick, os botões, as barras, o contador de missão e as janelas de inventário e loja.
+3. (Opcional) Um **`CanvasLayer`** chamado **`HUD`** com `GameHUD.gd`. O HUD cria o medalhão com as barras, o minimapa, o rastreador de missão, o joystick, a barra de habilidades 1–4, os atalhos (Mochila, Personagem, Diário, Opções) e as janelas (Inventário, Loja, Diário, Personagem, Opções).
 
 ## Passo 8: conexões (feitas pelo `MainWorld.gd`)
 
@@ -107,15 +124,18 @@ get_viewport().physics_object_picking = true    # permite tocar nos drops
 ```
 MainWorld (Node2D) [MainWorld.gd]
 ├─ Ground (Node2D [WorldGround.gd] ou TileMapLayer)
+├─ Darkness (CanvasModulate)
+├─ WorldOverlay (CanvasLayer 2) [WorldOverlay.gd]
+├─ Atmosphere (CanvasLayer 3) [AtmosphereLayer.gd]
 ├─ Town
-│   ├─ TownSafeZone (Area2D) [SafeZone.gd]
-│   └─ Walls / GateTowers (StaticBody2D)
+│   └─ TownSafeZone (Area2D) [SafeZone.gd]
 ├─ MapBounds (paredes invisíveis)
 ├─ PlayerSpawn (Marker2D)
 ├─ Entities (Y Sort)
-│   ├─ NPCs → 4x NPCShop.tscn
+│   ├─ Buildings → StoneWall, House, TorchLight, Prop
+│   ├─ NPCs → 4x NPCShop.tscn (cada um com Lantern)
 │   ├─ Spawners → 6x EnemySpawner → EnemyDog.tscn (criados em tempo de execução)
-│   ├─ Decoration → árvores
+│   ├─ Decoration → Prop (pinheiros, rochas, túmulos...), TorchLight, ruínas
 │   └─ Player (Player.tscn)
 │       ├─ CollisionShape2D
 │       ├─ Visual
@@ -123,18 +143,23 @@ MainWorld (Node2D) [MainWorld.gd]
 │       │   └─ Layers → Layer_Shield, Layer_Body, Layer_Pants, Layer_Boots,
 │       │               Layer_Armor, Layer_Gloves, Layer_Helmet, Layer_Weapon
 │       ├─ NameLabel
-│       └─ Camera2D
-└─ HUD (CanvasLayer) [GameHUD.gd]
+│       ├─ Camera2D
+│       └─ PlayerLight (PointLight2D)
+└─ HUD (CanvasLayer 5) [GameHUD.gd]
 ```
 
 ---
 
 ## Trocando os desenhos provisórios por sprites
 
-- **Itens:** crie um `ItemData` (*New Resource → ItemData*) em `res://resources/items/` com o mesmo `id` do item gerado, por exemplo `armor_warrior_t1`. Defina `Equip Texture` com o sprite da peça, usando a mesma âncora do corpo (pés na origem). O `.tres` substitui o item gerado automaticamente.
-- **Jogador:** adicione `Visual/AnimatedSprite2D` com as animações `idle`, `run`, `attack` e `death`. O corpo base provisório é escondido e as camadas de equipamento continuam por cima.
-- **Cães:** adicione `AnimatedSprite2D` na raiz de `EnemyDog.tscn` (`idle`, `walk`, `run`, `attack`, `death`). A barra de vida continua sendo desenhada.
-- **NPCs:** adicione `Sprite2D` ou `AnimatedSprite2D` na raiz de `NPCShop.tscn`.
+- **Itens (7 slots):** crie um `ItemData` (*New Resource → ItemData*) em `res://resources/items/` com o mesmo `id` do item gerado, por exemplo `armor_warrior_t1`. O `.tres` substitui o item gerado automaticamente. Use uma das opções:
+  - `Equip Frames`: um `SpriteFrames` com as mesmas animações do corpo (`idle`, `run`, `attack`, `death`). Sufixos de direção opcionais: `run_down`, `run_up`, `run_side`. Ideal para as spritesheets do PixelLab.
+  - `Equip Texture` + `Sheet Hframes`/`Sheet Vframes`/`Sheet Fps`: uma spritesheet em loop (ou imagem única com 1×1).
+  - Âncora: pés na origem (armaduras, elmo, calça, luva, bota) ou centro (arma, escudo). `Sprite Offset` faz o ajuste fino. `Icon` aparece no inventário.
+- **Jogador:** adicione `Visual/AnimatedSprite2D` com as animações `idle`, `run`, `attack` e `death` (com ou sem sufixo de direção). O corpo base provisório é escondido e as camadas de equipamento continuam por cima, sincronizadas.
+- **Cães:** defina `Sprite Frames` no Inspector do `EnemyDog` (ou adicione um filho `AnimatedSprite2D`) com `idle`, `walk`, `run`, `attack` e `death`. Nome e barra de vida continuam no `WorldOverlay`.
+- **NPCs e cenário:** adicione `Sprite2D` ou `AnimatedSprite2D` na raiz de `NPCShop.tscn` ou de um `Prop`.
+- **Retrato da HUD:** defina `Portrait Texture` no `HudStatusPanel` (por código, em `GameHUD._build_top_left`).
 
 ## Exportando para Android
 1. *Editor → Manage Export Templates → Download and Install*.

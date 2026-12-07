@@ -19,14 +19,24 @@ const TOWN_HALF := 640.0          # cidade = quadrado de 1280 x 1280 px centrado
 const GATE_WIDTH := 256.0         # abertura do portão na muralha sul (+Y)
 const WALL_THICKNESS := 32.0
 const MAP_RECT := Rect2(-3840, -1920, 7680, 7680)
-const WALL_COLOR := Color(0.5, 0.45, 0.4)
+const WALL_COLOR := Color(0.34, 0.32, 0.34)
+## Escuridão global (CanvasModulate). Na cidade é um pouco mais clara.
+const TOWN_AMBIENT := Color(0.36, 0.34, 0.42)
+const WILD_AMBIENT := Color(0.22, 0.23, 0.3)
 
 var _entities: Node2D
+var _darkness: CanvasModulate
+var _buildings: Node2D
 
 
 func _ready() -> void:
 	GameManager.ensure_debug_character() # permite rodar esta cena direto (F6)
 	get_viewport().physics_object_picking = true # tocar/clicar nos drops
+	GameManager.world_bounds = MAP_RECT
+	GameManager.town_bounds = Rect2(-TOWN_HALF, -TOWN_HALF, TOWN_HALF * 2.0, TOWN_HALF * 2.0)
+
+	# Iluminação e atmosfera (criados só se não existirem na cena).
+	_ensure_lighting()
 
 	_entities = get_node_or_null("Entities") as Node2D
 	if _entities == null:
@@ -38,6 +48,7 @@ func _ready() -> void:
 	if auto_build_missing:
 		_ensure_ground()
 		_ensure_town()
+		_ensure_buildings()
 		_ensure_map_bounds()
 		_ensure_npcs()
 		_ensure_spawners()
@@ -81,6 +92,36 @@ func _find_player() -> Player:
 
 
 # ===========================================================================
+# Iluminação / atmosfera
+# ===========================================================================
+func _ensure_lighting() -> void:
+	_darkness = get_node_or_null("Darkness") as CanvasModulate
+	if _darkness == null:
+		_darkness = CanvasModulate.new()
+		_darkness.name = "Darkness"
+		_darkness.color = TOWN_AMBIENT
+		add_child(_darkness)
+	EventBus.safe_zone_changed.connect(_on_safe_zone_changed)
+
+	if get_node_or_null("WorldOverlay") == null:
+		var overlay: WorldOverlay = WorldOverlay.new()
+		overlay.name = "WorldOverlay"
+		add_child(overlay)
+	if get_node_or_null("Atmosphere") == null:
+		var atmo: AtmosphereLayer = AtmosphereLayer.new()
+		atmo.name = "Atmosphere"
+		add_child(atmo)
+
+
+## Cidade um pouco mais clara; lá fora mais escuro (transição suave).
+func _on_safe_zone_changed(inside: bool) -> void:
+	if _darkness == null:
+		return
+	var tw: Tween = create_tween()
+	tw.tween_property(_darkness, "color", TOWN_AMBIENT if inside else WILD_AMBIENT, 1.2)
+
+
+# ===========================================================================
 # Construção automática do protótipo (só o que estiver faltando)
 # ===========================================================================
 func _ensure_ground() -> void:
@@ -94,6 +135,7 @@ func _ensure_ground() -> void:
 	move_child(ground, 0)
 
 
+## Town = Zona Segura (lógica). A parte visual/sólida fica em Entities/Buildings.
 func _ensure_town() -> void:
 	if get_node_or_null("Town") != null:
 		return
@@ -107,29 +149,87 @@ func _ensure_town() -> void:
 	zone.zone_name = "Cidade de Partida"
 	town.add_child(zone)
 
-	# Muralhas: norte, oeste e leste inteiras; sul dividida para formar o portão.
+
+## Muralhas, torres, casas, postes, tochas e objetos da cidade (com Y-Sort).
+func _ensure_buildings() -> void:
+	if _entities.get_node_or_null("Buildings") != null or get_node_or_null("Buildings") != null:
+		return
+	_buildings = Node2D.new()
+	_buildings.name = "Buildings"
+	_buildings.y_sort_enabled = true
+	_entities.add_child(_buildings)
+
+	# --- Muralhas: norte, oeste e leste inteiras; sul dividida para o portão ---
 	var t: float = WALL_THICKNESS
 	var side: float = TOWN_HALF * 2.0 + t
-	town.add_child(_wall("WallNorth", Vector2(0, -TOWN_HALF), Vector2(side, t)))
-	town.add_child(_wall("WallWest", Vector2(-TOWN_HALF, 0), Vector2(t, side)))
-	town.add_child(_wall("WallEast", Vector2(TOWN_HALF, 0), Vector2(t, side)))
+	_add_wall("WallNorth", Vector2(0, -TOWN_HALF), Vector2(side, t))
+	_add_wall("WallWest", Vector2(-TOWN_HALF, 0), Vector2(t, side))
+	_add_wall("WallEast", Vector2(TOWN_HALF, 0), Vector2(t, side))
 	var seg: float = (TOWN_HALF * 2.0 - GATE_WIDTH) * 0.5
 	var seg_x: float = GATE_WIDTH * 0.5 + seg * 0.5
-	town.add_child(_wall("WallSouthL", Vector2(-seg_x, TOWN_HALF), Vector2(seg, t)))
-	town.add_child(_wall("WallSouthR", Vector2(seg_x, TOWN_HALF), Vector2(seg, t)))
-	for x: float in [-GATE_WIDTH * 0.5 - 24.0, GATE_WIDTH * 0.5 + 24.0]:
-		town.add_child(_wall("GateTower", Vector2(x, TOWN_HALF), Vector2(48, 56), Color(0.42, 0.38, 0.34)))
+	_add_wall("WallSouthL", Vector2(-seg_x, TOWN_HALF), Vector2(seg, t))
+	_add_wall("WallSouthR", Vector2(seg_x, TOWN_HALF), Vector2(seg, t))
+	for sx: float in [-1.0, 1.0]:
+		var tower: StoneWall = _add_wall("GateTower", Vector2(sx * (GATE_WIDTH * 0.5 + 24.0), TOWN_HALF + 4.0), Vector2(64, 48))
+		tower.wall_height = 104.0
+		tower.is_tower = true
+		tower.stone_color = Color(0.3, 0.28, 0.3)
+		# Tochas nos dois lados do portão (face externa) e braseiros do lado de dentro.
+		_add_light(TorchLight.Kind.WALL_TORCH, Vector2(sx * (GATE_WIDTH * 0.5 + 24.0), TOWN_HALF + 29.0), 1.1, 2.8)
+		_add_light(TorchLight.Kind.BRAZIER, Vector2(sx * 200.0, TOWN_HALF - 70.0), 1.0, 3.2)
+	for x: float in [-440.0, 440.0]:
+		_add_light(TorchLight.Kind.WALL_TORCH, Vector2(x, TOWN_HALF + 17.0), 0.9, 2.4)   # muralha sul (fora)
+	for x: float in [-200.0, 200.0]:
+		_add_light(TorchLight.Kind.WALL_TORCH, Vector2(x, -TOWN_HALF + 17.0), 0.9, 2.4)  # muralha norte (dentro)
 
-	var sign_label: Label = Label.new()
-	sign_label.name = "GateSign"
-	sign_label.text = "Portões da Cidade\n▼ Zona de Caça ▼"
-	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sign_label.size = Vector2(320, 50)
-	sign_label.position = Vector2(-160, TOWN_HALF - 90.0)
-	sign_label.add_theme_font_size_override("font_size", 18)
-	sign_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	sign_label.add_theme_constant_override("outline_size", 5)
-	town.add_child(sign_label)
+	# --- Casas (atrás dos NPCs) ---
+	# [posição, tamanho, placa, cor do telhado, janelas, altura]
+	var houses: Array = [
+		[Vector2(-384, -462), Vector2(210, 60), "POÇÕES", Color(0.3, 0.1, 0.12), 2, 92.0],
+		[Vector2(384, -462), Vector2(210, 60), "FERREIRO", Color(0.16, 0.16, 0.2), 2, 92.0],
+		[Vector2(0, -478), Vector2(230, 70), "", Color(0.22, 0.12, 0.08), 3, 112.0],
+		[Vector2(-384, 108), Vector2(210, 60), "ARMADURAS", Color(0.12, 0.16, 0.26), 2, 92.0],
+		[Vector2(384, 108), Vector2(210, 60), "ARMAS", Color(0.28, 0.14, 0.08), 2, 92.0],
+		[Vector2(-548, -150), Vector2(150, 56), "", Color(0.2, 0.12, 0.1), 1, 84.0],
+		[Vector2(548, -150), Vector2(150, 56), "", Color(0.2, 0.12, 0.1), 1, 84.0],
+		[Vector2(-548, 430), Vector2(150, 56), "", Color(0.24, 0.13, 0.1), 2, 84.0],
+		[Vector2(548, 430), Vector2(150, 56), "", Color(0.24, 0.13, 0.1), 2, 84.0],
+	]
+	var hi: int = 0
+	for d: Array in houses:
+		var h: House = House.new()
+		h.name = "House%d" % hi
+		h.position = d[0]
+		h.house_size = d[1]
+		h.sign_text = d[2]
+		h.roof_color = d[3]
+		h.windows = d[4]
+		h.wall_height = d[5]
+		h.has_chimney = hi % 2 == 0
+		_buildings.add_child(h)
+		hi += 1
+
+	# --- Praça: poço central e postes de luz ---
+	_add_prop(Prop.Kind.WELL, Vector2(0, 8))
+	for p: Vector2 in [Vector2(-190, -190), Vector2(190, -190), Vector2(-190, 190), Vector2(190, 190),
+			Vector2(-110, 420), Vector2(110, 420)]:
+		_add_light(TorchLight.Kind.LAMP_POST, p, 1.0, 3.0)
+	# Forja do ferreiro
+	_add_light(TorchLight.Kind.BRAZIER, Vector2(478, -410), 1.2, 2.6)
+
+	# --- Objetos ---
+	var props: Array = [
+		[Prop.Kind.CRATE, Vector2(-262, -400)], [Prop.Kind.BARREL, Vector2(-244, -372)],
+		[Prop.Kind.BARREL, Vector2(268, -396)], [Prop.Kind.BARREL, Vector2(286, -372)],
+		[Prop.Kind.CRATE, Vector2(-264, 168)], [Prop.Kind.CRATE, Vector2(-250, 196)],
+		[Prop.Kind.BARREL, Vector2(266, 176)], [Prop.Kind.CART, Vector2(250, 330)],
+		[Prop.Kind.BARREL, Vector2(-560, 250)], [Prop.Kind.CRATE, Vector2(-530, 268)],
+		[Prop.Kind.BUSH, Vector2(-120, -330)], [Prop.Kind.BUSH, Vector2(120, -330)],
+	]
+	for d: Array in props:
+		_add_prop(d[0], d[1])
+	var sign_post: Prop = _add_prop(Prop.Kind.SIGNPOST, Vector2(176, TOWN_HALF + 110.0))
+	sign_post.sign_text = "Caça Lv1-10"
 
 
 ## Paredes invisíveis nas bordas do mapa.
@@ -208,6 +308,8 @@ func _ensure_spawners() -> void:
 		i += 1
 
 
+## Área externa: pinheiros escuros, árvores mortas, rochas, arbustos, cemitério,
+## ruínas, postes ao longo da estrada e braseiros de acampamento.
 func _ensure_decoration() -> void:
 	if _entities.get_node_or_null("Decoration") != null or get_node_or_null("Decoration") != null:
 		return
@@ -217,21 +319,108 @@ func _ensure_decoration() -> void:
 	_entities.add_child(deco)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 12345 # mapa sempre igual
+	var town_area: Rect2 = Rect2(-TOWN_HALF, -TOWN_HALF, TOWN_HALF * 2.0, TOWN_HALF * 2.0).grow(160.0)
+	var graveyard: Vector2 = Vector2(-1700, 1900)
+	var kinds: Array[int] = [Prop.Kind.PINE, Prop.Kind.PINE, Prop.Kind.PINE, Prop.Kind.DEAD_TREE,
+		Prop.Kind.ROCK, Prop.Kind.BUSH, Prop.Kind.BUSH]
 	var placed: int = 0
-	var town_area: Rect2 = Rect2(-TOWN_HALF, -TOWN_HALF, TOWN_HALF * 2.0, TOWN_HALF * 2.0).grow(120.0)
-	while placed < 70:
+	while placed < 150:
 		var p: Vector2 = Vector2(
 			rng.randf_range(MAP_RECT.position.x + 64.0, MAP_RECT.end.x - 64.0),
 			rng.randf_range(MAP_RECT.position.y + 64.0, MAP_RECT.end.y - 64.0))
-		if town_area.has_point(p) or absf(p.x) < 160.0:
-			continue # fora da cidade e longe da estrada
-		deco.add_child(_make_tree(p, rng.randf_range(0.8, 1.4)))
+		if town_area.has_point(p) or (absf(p.x) < 200.0 and p.y > 0.0) or p.distance_to(graveyard) < 260.0:
+			continue # fora da cidade, longe da estrada e do cemitério
+		var k: int = kinds[rng.randi_range(0, kinds.size() - 1)]
+		var prop: Prop = Prop.new()
+		prop.kind = k as Prop.Kind
+		prop.position = p
+		prop.prop_scale = rng.randf_range(0.85, 1.35)
+		deco.add_child(prop)
 		placed += 1
+
+	# Cemitério com velas
+	for gx: int in 4:
+		for gy: int in 3:
+			var gp: Vector2 = graveyard + Vector2(float(gx) * 70.0 - 105.0, float(gy) * 64.0 - 64.0)
+			var grave: Prop = Prop.new()
+			grave.kind = Prop.Kind.GRAVE
+			grave.position = gp + Vector2(rng.randf_range(-8.0, 8.0), rng.randf_range(-6.0, 6.0))
+			deco.add_child(grave)
+	for cp: Vector2 in [graveyard + Vector2(-140, 40), graveyard + Vector2(130, -50), graveyard + Vector2(0, 110)]:
+		var candle: TorchLight = TorchLight.new()
+		candle.kind = TorchLight.Kind.CANDLE
+		candle.light_color = Color(0.75, 0.85, 1.0)
+		candle.light_scale = 1.8
+		candle.light_energy = 0.8
+		candle.position = cp
+		deco.add_child(candle)
+	for fx: int in 5:
+		var fence: Prop = Prop.new()
+		fence.kind = Prop.Kind.FENCE
+		fence.position = graveyard + Vector2(float(fx) * 68.0 - 136.0, 150.0)
+		deco.add_child(fence)
+
+	# Ruínas de muralha
+	for r: Array in [[Vector2(1400, 1500), Vector2(180, 28)], [Vector2(1520, 1620), Vector2(28, 140)],
+			[Vector2(-900, 2600), Vector2(140, 28)]]:
+		var ruin: StoneWall = StoneWall.new()
+		ruin.wall_size = r[1]
+		ruin.position = r[0]
+		ruin.wall_height = 40.0
+		ruin.crenellations = false
+		ruin.stone_color = Color(0.27, 0.27, 0.28)
+		deco.add_child(ruin)
+
+	# Postes ao longo da estrada e braseiros de acampamento
+	var y: float = TOWN_HALF + 300.0
+	while y < TOWN_HALF + 2600.0:
+		for sx: float in [-1.0, 1.0]:
+			var lamp: TorchLight = TorchLight.new()
+			lamp.kind = TorchLight.Kind.LAMP_POST
+			lamp.light_scale = 2.6
+			lamp.light_energy = 0.85
+			lamp.position = Vector2(sx * 130.0, y + (0.0 if sx < 0.0 else 120.0))
+			deco.add_child(lamp)
+		y += 600.0
+	for bp: Vector2 in [Vector2(260, 2470), Vector2(-900, 3150), Vector2(1300, 3760)]:
+		var brazier: TorchLight = TorchLight.new()
+		brazier.kind = TorchLight.Kind.BRAZIER
+		brazier.light_scale = 3.4
+		brazier.position = bp
+		deco.add_child(brazier)
 
 
 # ===========================================================================
 # Utilitários
 # ===========================================================================
+func _add_wall(node_name: String, center: Vector2, wall_size: Vector2) -> StoneWall:
+	var w: StoneWall = StoneWall.new()
+	w.name = node_name
+	w.position = center
+	w.wall_size = wall_size
+	w.stone_color = WALL_COLOR
+	_buildings.add_child(w)
+	return w
+
+
+func _add_light(kind: TorchLight.Kind, pos: Vector2, energy: float, scale_value: float) -> TorchLight:
+	var l: TorchLight = TorchLight.new()
+	l.kind = kind
+	l.position = pos
+	l.light_energy = energy
+	l.light_scale = scale_value
+	_buildings.add_child(l)
+	return l
+
+
+func _add_prop(kind: Prop.Kind, pos: Vector2) -> Prop:
+	var p: Prop = Prop.new()
+	p.kind = kind
+	p.position = pos
+	_buildings.add_child(p)
+	return p
+
+
 ## Bloco estático retangular (camada World), centrado em `center`.
 func _wall(node_name: String, center: Vector2, wall_size: Vector2, color: Color = WALL_COLOR) -> StaticBody2D:
 	var body: StaticBody2D = StaticBody2D.new()
@@ -258,35 +447,3 @@ func _wall(node_name: String, center: Vector2, wall_size: Vector2, color: Color 
 		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(top)
 	return body
-
-
-func _make_tree(pos: Vector2, s: float) -> StaticBody2D:
-	var tree: StaticBody2D = StaticBody2D.new()
-	tree.name = "Tree"
-	tree.collision_layer = Enums.LAYER_WORLD
-	tree.collision_mask = 0
-	tree.position = pos
-	var cs: CollisionShape2D = CollisionShape2D.new()
-	var circle: CircleShape2D = CircleShape2D.new()
-	circle.radius = 12.0 * s
-	cs.shape = circle
-	tree.add_child(cs)
-	tree.add_child(_circle_polygon(Vector2(0, 2), 22.0 * s, Color(0, 0, 0, 0.25)))  # sombra
-	var trunk: Polygon2D = Polygon2D.new()
-	trunk.color = Color(0.4, 0.28, 0.15)
-	trunk.polygon = PackedVector2Array([
-		Vector2(-6, 0) * s, Vector2(6, 0) * s, Vector2(5, -40) * s, Vector2(-5, -40) * s])
-	tree.add_child(trunk)
-	tree.add_child(_circle_polygon(Vector2(0, -62) * s, 30.0 * s, Color(0.2, 0.45, 0.18)))
-	tree.add_child(_circle_polygon(Vector2(-10, -70) * s, 16.0 * s, Color(0.26, 0.52, 0.22)))
-	return tree
-
-
-func _circle_polygon(center: Vector2, radius: float, color: Color) -> Polygon2D:
-	var poly: Polygon2D = Polygon2D.new()
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i: int in 20:
-		pts.append(center + Vector2.from_angle(TAU * float(i) / 20.0) * radius)
-	poly.polygon = pts
-	poly.color = color
-	return poly

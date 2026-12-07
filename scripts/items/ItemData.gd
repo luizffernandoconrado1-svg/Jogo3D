@@ -51,10 +51,24 @@ const UPGRADE_CHANCES: Array[float] = [0.95, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40,
 @export_group("Refinamento")
 @export_range(0, 9) var upgrade_level: int = 0
 
-@export_group("Visual 2D")
-## Camada visual desenhada sobre o personagem quando equipado (sprite com a mesma
-## âncora do corpo: pés na origem). Vazio = desenho provisório colorido.
+@export_group("Raridade / Peso")
+## 0 Comum, 1 Incomum, 2 Raro, 3 Épico (cor da borda no inventário).
+@export_range(0, 3) var rarity: int = 0
+## Peso usado pela barra de capacidade da mochila.
+@export var weight: float = 1.0
+
+@export_group("Visual 2D (camadas do personagem)")
+## Opção 1: imagem única ou spritesheet (use sheet_hframes/sheet_vframes) desenhada sobre
+## o corpo. Âncora: PÉS na origem (armaduras) / centro (arma e escudo).
 @export var equip_texture: Texture2D
+@export var sheet_hframes: int = 1
+@export var sheet_vframes: int = 1
+@export var sheet_fps: float = 8.0
+## Opção 2: SpriteFrames com as MESMAS animações do corpo (idle, run, attack, death...).
+## Suporta sufixos de direção: "run_down", "run_up", "run_side".
+@export var equip_frames: SpriteFrames
+## Ajuste fino da posição do sprite na camada.
+@export var sprite_offset: Vector2 = Vector2.ZERO
 ## Cor usada pelo desenho provisório (placeholder) e pelo ícone na UI.
 @export var placeholder_color: Color = Color.GRAY
 

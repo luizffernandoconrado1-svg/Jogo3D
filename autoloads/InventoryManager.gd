@@ -8,6 +8,8 @@ signal inventory_changed
 signal equipment_changed(slot: int)
 
 const INVENTORY_SIZE := 30
+## Capacidade da mochila (barra de peso do inventário).
+const MAX_WEIGHT := 120.0
 
 ## Cada posição: ItemData (instância) ou null.
 var items: Array[ItemData] = []
@@ -203,4 +205,17 @@ func get_equipment_bonuses() -> Dictionary:
 		var b: Dictionary = item.get_stat_bonuses()
 		for key: String in total.keys():
 			total[key] = total[key] + b[key]
+	return total
+
+
+## Peso total carregado (inventário + equipados), para a barra de capacidade.
+func get_total_weight() -> float:
+	var total: float = 0.0
+	for it: ItemData in items:
+		if it != null:
+			total += it.weight * float(it.quantity)
+	for slot: int in equipment.keys():
+		var eq: ItemData = equipment[slot]
+		if eq != null:
+			total += eq.weight
 	return total

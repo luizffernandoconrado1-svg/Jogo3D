@@ -1,8 +1,10 @@
 ## MobileControls.gd
-## Camada de controles touch (2D). Centraliza TODOS os toques e decide o "dono" de cada dedo:
-##   - dedo começou num botão         -> botão (ataque, skills, interagir, poções)
-##   - dedo começou no lado esquerdo  -> joystick virtual (movimento)
-## Assim o multitoque funciona: andar + atacar + usar skill ao mesmo tempo.
+## Controles touch no layout dark fantasy mobile:
+##   - Joystick virtual flutuante: canto inferior ESQUERDO
+##   - Barra de habilidades 1–4 + barra fina de XP: base CENTRAL (sem cobrir o centro da tela)
+##   - Ataque (grande), Interagir e poções HP/MP: canto inferior DIREITO
+##   - Atalhos (mochila, personagem, diário, opções): linha no canto inferior direito
+## Centraliza TODOS os toques e decide o "dono" de cada dedo (multitoque confiável).
 ## No PC, "emulate_touch_from_mouse" (project.godot) transforma o mouse em toque.
 class_name MobileControls
 extends Control
@@ -14,11 +16,19 @@ signal attack_pressed
 signal skill_pressed(index: int)
 signal interact_pressed
 signal potion_pressed(is_hp: bool)
+## id: "bag" (inventário), "character", "journal", "options"
+signal menu_pressed(id: String)
 
-## Faixa superior (fração da altura) reservada para o HUD: não inicia o joystick.
-@export var top_reserved: float = 0.28
+## Faixa superior (fração da altura) reservada para a HUD: não inicia o joystick.
+@export var top_reserved: float = 0.3
 ## Fração da largura usada pelo joystick.
-@export var joystick_area: float = 0.45
+@export var joystick_area: float = 0.38
+
+const SKILL_SLOT := 64.0
+const SKILL_GAP := 10.0
+const MENU_SIZE := 58.0
+const MENU_IDS: Array[String] = ["bag", "character", "journal", "options"]
+const MENU_ICONS: Array[String] = ["bag", "helmet", "book", "gear"]
 
 var joystick: VirtualJoystickScript
 var attack_button: TouchActionButton
@@ -26,10 +36,18 @@ var skill_buttons: Array[TouchActionButton] = []
 var interact_button: TouchActionButton
 var potion_hp_button: TouchActionButton
 var potion_mp_button: TouchActionButton
+var menu_buttons: Array[TouchActionButton] = []
+
+## Com uma janela aberta: some o joystick/ataque, ficam a barra de skills e os atalhos.
+var panel_mode: bool = false
 
 ## índice do dedo -> "joystick" (String) ou TouchActionButton
 var _touch_owner: Dictionary = {}
 var _player: Player
+var _xp: int = 0
+var _xp_next: int = 1
+var _skill_bar_rect: Rect2 = Rect2()
+var _xp_bar_rect: Rect2 = Rect2()
 
 
 func _ready() -> void:
@@ -37,6 +55,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	resized.connect(_layout)
+	GameManager.xp_changed.connect(_on_xp_changed)
+	GameManager.level_up.connect(func(_lv: int) -> void: _on_xp_changed(GameManager.xp, GameManager.xp_to_next_level()))
+	_on_xp_changed(GameManager.xp, GameManager.xp_to_next_level())
 	_layout()
 
 
@@ -45,46 +66,78 @@ func _build() -> void:
 	joystick.name = "VirtualJoystick"
 	add_child(joystick)
 
-	attack_button = _make_button("ATQ", Color(0.85, 0.2, 0.2), 28)
-	var skill_colors: Array[Color] = [
-		Color(0.9, 0.5, 0.1), Color(0.2, 0.5, 0.9), Color(0.5, 0.3, 0.8), Color(0.15, 0.65, 0.4)]
 	for i: int in 4:
-		skill_buttons.append(_make_button(str(i + 1), skill_colors[i], 18))
-	interact_button = _make_button("Falar", Color(0.25, 0.6, 0.25), 18)
-	potion_hp_button = _make_button("HP", Color(0.75, 0.1, 0.15), 18)
-	potion_mp_button = _make_button("MP", Color(0.15, 0.25, 0.8), 18)
+		var b: TouchActionButton = _make_button(TouchActionButton.Shape.SQUARE, "", "bolt", 12)
+		b.key_hint = str(i + 1)
+		skill_buttons.append(b)
+
+	attack_button = _make_button(TouchActionButton.Shape.ROUND, "", "sword", 14)
+	attack_button.base_color = Color(0.22, 0.07, 0.06)
+	interact_button = _make_button(TouchActionButton.Shape.ROUND, "Falar", "hand", 11)
+	potion_hp_button = _make_button(TouchActionButton.Shape.ROUND, "", "potion", 11)
+	potion_hp_button.icon_color = DarkUI.HP
+	potion_mp_button = _make_button(TouchActionButton.Shape.ROUND, "", "potion", 11)
+	potion_mp_button.icon_color = DarkUI.MP
+
+	for i: int in MENU_IDS.size():
+		var m: TouchActionButton = _make_button(TouchActionButton.Shape.SQUARE, "", MENU_ICONS[i], 11)
+		menu_buttons.append(m)
 
 
-func _make_button(text: String, color: Color, fsize: int) -> TouchActionButton:
+func _make_button(btn_shape: TouchActionButton.Shape, text: String, icon: String, fsize: int) -> TouchActionButton:
 	var b: TouchActionButton = TouchActionButton.new()
+	b.shape = btn_shape
 	b.label_text = text
-	b.base_color = color
+	b.icon_kind = icon
 	b.font_size = fsize
 	add_child(b)
 	return b
 
 
-func _all_buttons() -> Array[TouchActionButton]:
+func _combat_buttons() -> Array[TouchActionButton]:
 	var list: Array[TouchActionButton] = [attack_button, interact_button, potion_hp_button, potion_mp_button]
-	list.append_array(skill_buttons)
 	return list
 
 
-## Botões em arco no canto inferior direito; joystick na metade esquerda.
+func _all_buttons() -> Array[TouchActionButton]:
+	var list: Array[TouchActionButton] = []
+	if not panel_mode:
+		list.append_array(_combat_buttons())
+	list.append_array(skill_buttons)
+	list.append_array(menu_buttons)
+	return list
+
+
 func _layout() -> void:
 	var s: Vector2 = size
 	joystick.position = Vector2(0, s.y * top_reserved)
 	joystick.size = Vector2(s.x * joystick_area, s.y * (1.0 - top_reserved))
 
-	var c: Vector2 = Vector2(s.x - 130.0, s.y - 130.0) # centro do botão de ataque
-	_place(attack_button, c, 170.0)
-	var angles: Array[float] = [185.0, 222.0, 259.0, 296.0]
+	# Barra de habilidades centralizada na base.
+	var total_w: float = SKILL_SLOT * 4.0 + SKILL_GAP * 3.0
+	var x0: float = (s.x - total_w) * 0.5
+	var y0: float = s.y - SKILL_SLOT - 40.0
 	for i: int in skill_buttons.size():
-		var a: float = deg_to_rad(angles[i])
-		_place(skill_buttons[i], c + Vector2(cos(a), sin(a)) * 185.0, 96.0)
-	_place(interact_button, c + Vector2(-330.0, 25.0), 96.0)
-	_place(potion_hp_button, Vector2(s.x - 60.0, s.y * 0.30), 76.0)
-	_place(potion_mp_button, Vector2(s.x - 60.0, s.y * 0.30 + 88.0), 76.0)
+		var b: TouchActionButton = skill_buttons[i]
+		b.size = Vector2(SKILL_SLOT, SKILL_SLOT)
+		b.position = Vector2(x0 + float(i) * (SKILL_SLOT + SKILL_GAP), y0)
+	_skill_bar_rect = Rect2(x0 - 34.0, y0 - 10.0, total_w + 68.0, SKILL_SLOT + 20.0)
+	_xp_bar_rect = Rect2(s.x * 0.5 - 190.0, s.y - 22.0, 380.0, 11.0)
+
+	# Atalhos (linha inferior direita).
+	for i: int in menu_buttons.size():
+		var m: TouchActionButton = menu_buttons[i]
+		m.size = Vector2(MENU_SIZE, MENU_SIZE)
+		m.position = Vector2(s.x - 12.0 - float(menu_buttons.size() - i) * (MENU_SIZE + 8.0) + 8.0,
+			s.y - MENU_SIZE - 12.0)
+
+	# Combate (acima dos atalhos, encostado na borda direita).
+	var a: Vector2 = Vector2(s.x - 100.0, s.y - 190.0)
+	_place(attack_button, a, 116.0)
+	_place(interact_button, a + Vector2(-118.0, 40.0), 72.0)
+	_place(potion_hp_button, a + Vector2(-128.0, -52.0), 54.0)
+	_place(potion_mp_button, a + Vector2(-62.0, -96.0), 54.0)
+	queue_redraw()
 
 
 func _place(b: Control, center: Vector2, diameter: float) -> void:
@@ -93,7 +146,41 @@ func _place(b: Control, center: Vector2, diameter: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Integração com o jogador
+# Moldura da barra de habilidades + barra fina de XP
+# ---------------------------------------------------------------------------
+func _draw() -> void:
+	var r: Rect2 = _skill_bar_rect
+	if r.size.x <= 0.0:
+		return
+	# Base ornamentada com "asas" laterais.
+	var base: PackedVector2Array = PackedVector2Array([
+		r.position + Vector2(24, 0), Vector2(r.end.x - 24.0, r.position.y),
+		Vector2(r.end.x, r.end.y - 14.0), Vector2(r.end.x - 24.0, r.end.y),
+		Vector2(r.position.x + 24.0, r.end.y), Vector2(r.position.x, r.end.y - 14.0)])
+	draw_colored_polygon(base, Color(0.04, 0.035, 0.04, 0.85))
+	var outline: PackedVector2Array = base.duplicate()
+	outline.append(base[0])
+	draw_polyline(outline, DarkUI.BRONZE_DARK, 3.0)
+	draw_polyline(outline, Color(DarkUI.BRONZE, 0.6), 1.0)
+	for side: float in [-1.0, 1.0]:
+		var tip: Vector2 = Vector2(r.get_center().x + side * (r.size.x * 0.5 + 6.0), r.end.y - 18.0)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 26.0, -22.0),
+			tip + Vector2(-side * 18.0, 6.0)]), DarkUI.BRONZE_DARK)
+		DarkUI.draw_diamond(self, tip, 4.0, DarkUI.GOLD)
+
+	# XP fina logo abaixo.
+	var ratio: float = float(_xp) / float(maxi(1, _xp_next))
+	DarkUI.draw_bar(self, _xp_bar_rect, ratio, DarkUI.XP, "%d / %d" % [_xp, _xp_next], 10)
+
+
+func _on_xp_changed(xp: int, to_next: int) -> void:
+	_xp = xp
+	_xp_next = to_next
+	queue_redraw()
+
+
+# ---------------------------------------------------------------------------
+# Integração com o jogador / HUD
 # ---------------------------------------------------------------------------
 func bind_player(p: Player) -> void:
 	_player = p
@@ -101,25 +188,48 @@ func bind_player(p: Player) -> void:
 
 func set_skill_labels(skills: Array) -> void:
 	for i: int in skill_buttons.size():
+		var b: TouchActionButton = skill_buttons[i]
 		if i < skills.size():
 			var sk: Dictionary = skills[i]
-			skill_buttons[i].label_text = String(sk.get("short", str(i + 1)))
-			skill_buttons[i].queue_redraw()
+			b.set_icon(IconPainter.icon_for_skill(sk), _skill_color(sk))
+		else:
+			b.set_icon("", Color.WHITE)
+
+
+func _skill_color(sk: Dictionary) -> Color:
+	if sk.has("color"):
+		var c: Color = sk["color"]
+		return c
+	var t: String = String(sk.get("type", ""))
+	match t:
+		"heal": return Color(0.4, 1.0, 0.5)
+		"buff": return Color(0.5, 0.85, 1.0)
+		"aoe_self", "dash_aoe": return Color(1.0, 0.55, 0.2)
+	return Color(0.65, 0.6, 1.0)
+
+
+func set_menu_toggled(id: String, value: bool) -> void:
+	var idx: int = MENU_IDS.find(id)
+	if idx != -1:
+		menu_buttons[idx].toggled_on = value
 
 
 func get_move_vector() -> Vector2:
-	if not visible:
+	if not visible or panel_mode:
 		return Vector2.ZERO
 	return joystick.output
 
 
 func is_attack_held() -> bool:
-	return visible and attack_button.is_held
+	return visible and not panel_mode and attack_button.is_held
 
 
-## Esconde/mostra (ex.: ao abrir loja/inventário) e solta todos os dedos.
-func set_active(value: bool) -> void:
-	visible = value
+## Modo janela (inventário/loja abertos): esconde joystick e botões de combate.
+func set_panel_mode(value: bool) -> void:
+	panel_mode = value
+	joystick.visible = not value
+	for b: TouchActionButton in _combat_buttons():
+		b.visible = not value
 	release_all()
 
 
@@ -143,6 +253,16 @@ func _process(_delta: float) -> void:
 		if lbl != interact_button.label_text:
 			interact_button.label_text = lbl
 			interact_button.queue_redraw()
+	var hp_count: int = InventoryManager.count_item("potion_hp_s")
+	var mp_count: int = InventoryManager.count_item("potion_mp_s")
+	var hp_txt: String = str(hp_count) if hp_count > 0 else ""
+	var mp_txt: String = str(mp_count) if mp_count > 0 else ""
+	if potion_hp_button.label_text != hp_txt:
+		potion_hp_button.label_text = hp_txt
+		potion_hp_button.queue_redraw()
+	if potion_mp_button.label_text != mp_txt:
+		potion_mp_button.label_text = mp_txt
+		potion_mp_button.queue_redraw()
 
 
 # ---------------------------------------------------------------------------
@@ -171,8 +291,8 @@ func _on_touch_start(index: int, pos: Vector2) -> void:
 			_emit_for_button(b)
 			get_viewport().set_input_as_handled()
 			return
-	if pos.y < size.y * top_reserved:
-		return # área do HUD
+	if panel_mode or pos.y < size.y * top_reserved:
+		return
 	if pos.x < size.x * joystick_area and not joystick.active:
 		joystick.start(pos)
 		_touch_owner[index] = "joystick"
@@ -210,7 +330,10 @@ func _emit_for_button(b: TouchActionButton) -> void:
 	elif b == potion_mp_button:
 		potion_pressed.emit(false)
 	else:
-		var idx: int = skill_buttons.find(b)
-		if idx != -1:
-			skill_buttons[idx].queue_redraw()
-			skill_pressed.emit(idx)
+		var skill_idx: int = skill_buttons.find(b)
+		if skill_idx != -1:
+			skill_pressed.emit(skill_idx)
+			return
+		var menu_idx: int = menu_buttons.find(b)
+		if menu_idx != -1:
+			menu_pressed.emit(MENU_IDS[menu_idx])

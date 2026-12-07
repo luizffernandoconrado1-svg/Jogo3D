@@ -79,6 +79,11 @@ var player: Player = null
 var safe_zones: Array[SafeZone] = []
 ## Onde o jogador renasce.
 var respawn_position: Vector2 = Vector2.ZERO
+## Limites do mapa e da cidade (usados pelo minimapa). Definidos pelo MainWorld.
+var world_bounds: Rect2 = Rect2(-3840, -1920, 7680, 7680)
+var town_bounds: Rect2 = Rect2(-640, -640, 1280, 1280)
+## Opções visuais.
+var rain_enabled: bool = true
 
 
 # ---------------------------------------------------------------------------

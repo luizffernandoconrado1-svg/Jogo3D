@@ -1,34 +1,38 @@
 ## GameHUD.gd
-## HUD principal (CanvasLayer). Monta por código:
-##  - Controles touch (MobileControls)
-##  - Painel do personagem: nome/classe/nível, barras de HP, MP e XP, Gold
-##  - Rastreador de missão (canto superior direito)
-##  - Log de mensagens, indicador de Zona Segura, aviso de morte
-##  - Janelas de Inventário e Loja
+## HUD principal (CanvasLayer) no estilo dark fantasy. Monta por código:
+##  - Superior esquerdo : HudStatusPanel (medalhão da classe, nível, HP/MP/Energia)
+##                        + rastreador de missão logo abaixo (toque = abre o Diário)
+##  - Superior direito  : MinimapUI (moldura ornamental) + contador de Gold
+##  - Base central      : barra de habilidades 1-4 + XP fina (dentro do MobileControls)
+##  - Inferior direito  : atalhos Mochila / Personagem / Diário / Opções + ataque/interação
+##  - Esquerda/meio     : feed de itens coletados;  base central: mensagens do sistema
+##  - Janelas           : Inventário, Loja, Diário, Personagem, Opções (DarkWindow)
 ## Fica no grupo "hud" para que NPCs possam abrir a loja: get_first_node_in_group("hud").
 class_name GameHUD
 extends CanvasLayer
 
-const MAX_MESSAGES := 5
+const MAX_MESSAGES := 4
+const MAX_FEED := 4
 
 var controls: MobileControls
+var status_panel: HudStatusPanel
+var minimap: MinimapUI
 var inventory_ui: InventoryUI
 var shop_ui: ShopUI
+var journal_ui: JournalUI
+var character_ui: CharacterUI
+var options_ui: OptionsUI
 
 var _root: Control
-var _name_label: Label
-var _hp_bar: ProgressBar
-var _mp_bar: ProgressBar
-var _xp_bar: ProgressBar
-var _gold_label: Label
 var _quest_title: Label
-var _quest_desc: Label
 var _quest_progress: Label
+var _gold_label: Label
 var _message_box: VBoxContainer
-var _zone_label: Label
-var _death_label: Label
+var _feed_box: VBoxContainer
+var _zone_banner: Label
+var _death_overlay: Control
 var _player: Player
-var _open_panels: int = 0
+var _windows: Array[DarkWindow] = []
 
 
 func _ready() -> void:
@@ -38,285 +42,346 @@ func _ready() -> void:
 	_root.name = "Root"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = DarkUI.make_theme()
 	add_child(_root)
 
 	controls = MobileControls.new()
 	controls.name = "MobileControls"
 	_root.add_child(controls)
+	controls.menu_pressed.connect(_on_menu_pressed)
 
-	_build_status_panel()
-	_build_quest_panel()
-	_build_messages()
+	_build_top_left()
+	_build_top_right()
+	_build_feeds()
 	_build_windows()
+	_build_death_overlay()
 
 	GameManager.gold_changed.connect(_on_gold_changed)
-	GameManager.xp_changed.connect(_on_xp_changed)
-	GameManager.level_up.connect(func(_lv: int) -> void: _refresh_header())
 	EventBus.notify.connect(show_message)
+	EventBus.pickup_feed.connect(_on_pickup_feed)
 	EventBus.safe_zone_changed.connect(_on_safe_zone_changed)
-	EventBus.player_died.connect(func() -> void: _death_label.visible = true)
-	EventBus.player_respawned.connect(func() -> void: _death_label.visible = false)
+	EventBus.player_died.connect(_on_player_died)
+	EventBus.player_respawned.connect(func() -> void: _death_overlay.visible = false)
 	QuestManager.quest_started.connect(func(_q: Dictionary) -> void: _refresh_quest())
 	QuestManager.quest_progress.connect(func(_q: Dictionary, _c: int, _r: int) -> void: _refresh_quest())
 	QuestManager.quest_completed.connect(func(_q: Dictionary) -> void: _refresh_quest())
 	QuestManager.all_quests_completed.connect(_refresh_quest)
 
-	_refresh_header()
 	_on_gold_changed(GameManager.gold)
-	_on_xp_changed(GameManager.xp, GameManager.xp_to_next_level())
 	_refresh_quest()
 
 
 ## Liga o HUD ao jogador (barras + controles).
 func bind_player(p: Player) -> void:
 	_player = p
-	p.hp_changed.connect(_on_hp_changed)
-	p.mp_changed.connect(_on_mp_changed)
+	p.hp_changed.connect(status_panel.set_hp)
+	p.mp_changed.connect(status_panel.set_mp)
+	p.energy_changed.connect(status_panel.set_energy)
 	controls.bind_player(p)
 	p.bind_controls(controls)
-	_on_hp_changed(p.hp, p.get_stat_int("max_hp"))
-	_on_mp_changed(p.mp, p.get_stat_int("max_mp"))
+	status_panel.set_hp(p.hp, p.get_stat_int("max_hp"))
+	status_panel.set_mp(p.mp, p.get_stat_int("max_mp"))
+	status_panel.set_energy(int(p.energy), Player.MAX_ENERGY)
 
 
 # ---------------------------------------------------------------------------
 # Construção
 # ---------------------------------------------------------------------------
-func _build_status_panel() -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(12, 12)
-	panel.custom_minimum_size = Vector2(330, 0)
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	_root.add_child(panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	panel.add_child(vb)
+func _build_top_left() -> void:
+	status_panel = HudStatusPanel.new()
+	status_panel.name = "StatusPanel"
+	status_panel.position = Vector2(10, 8)
+	_root.add_child(status_panel)
 
-	_name_label = Label.new()
-	_name_label.add_theme_font_size_override("font_size", 18)
-	vb.add_child(_name_label)
-	_hp_bar = _make_bar(Color(0.8, 0.15, 0.15), 22)
-	vb.add_child(_hp_bar)
-	_mp_bar = _make_bar(Color(0.2, 0.35, 0.9), 18)
-	vb.add_child(_mp_bar)
-	_xp_bar = _make_bar(Color(0.9, 0.75, 0.2), 10)
-	vb.add_child(_xp_bar)
-
-	var row := HBoxContainer.new()
-	vb.add_child(row)
-	_gold_label = Label.new()
-	_gold_label.add_theme_color_override("font_color", Color.GOLD)
-	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_gold_label)
-	var inv_btn := Button.new()
-	inv_btn.text = "Inventário"
-	inv_btn.custom_minimum_size = Vector2(120, 44)
-	inv_btn.pressed.connect(toggle_inventory)
-	row.add_child(inv_btn)
-
-	_zone_label = Label.new()
-	_zone_label.add_theme_color_override("font_color", Color.LIGHT_GREEN)
-	_zone_label.text = ""
-	vb.add_child(_zone_label)
-
-
-func _build_quest_panel() -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(300, 0)
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_root.add_child(panel)
-	# PRESET_TOP_RIGHT ancora em (1,0); offsets negativos posicionam à esquerda da borda.
-	panel.offset_left = -312
-	panel.offset_right = -12
-	panel.offset_top = 12
-	var vb := VBoxContainer.new()
-	panel.add_child(vb)
-	var header := Label.new()
-	header.text = "MISSÃO"
-	header.add_theme_color_override("font_color", Color.GOLD)
-	header.add_theme_font_size_override("font_size", 13)
+	# Rastreador de missão (toque para abrir o Diário).
+	var tracker: PanelContainer = PanelContainer.new()
+	tracker.name = "QuestTracker"
+	tracker.position = Vector2(14, 150)
+	tracker.custom_minimum_size = Vector2(290, 0)
+	tracker.add_theme_stylebox_override("panel", DarkUI.box(Color(0.04, 0.035, 0.04, 0.72), Color(DarkUI.BRONZE_DARK, 0.8), 1, 2, 8.0))
+	tracker.mouse_filter = Control.MOUSE_FILTER_STOP
+	tracker.gui_input.connect(_on_tracker_input)
+	_root.add_child(tracker)
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tracker.add_child(vb)
+	var header: Label = DarkUI.make_label("◆ MISSÃO", 12, DarkUI.BRONZE)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(header)
-	_quest_title = Label.new()
-	_quest_title.add_theme_font_size_override("font_size", 17)
+	_quest_title = DarkUI.make_label("", 16, DarkUI.GOLD)
+	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_quest_title)
-	_quest_desc = Label.new()
-	_quest_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_desc.add_theme_font_size_override("font_size", 13)
-	_quest_desc.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	vb.add_child(_quest_desc)
-	_quest_progress = Label.new()
-	_quest_progress.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+	_quest_progress = DarkUI.make_label("", 14, DarkUI.TEXT)
+	_quest_progress.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_quest_progress)
 
 
-func _build_messages() -> void:
+func _build_top_right() -> void:
+	minimap = MinimapUI.new()
+	minimap.name = "Minimap"
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.offset_left = -194
+	minimap.offset_right = -14
+	minimap.offset_top = 12
+	minimap.offset_bottom = 162
+	_root.add_child(minimap)
+
+	var gold_row: PanelContainer = PanelContainer.new()
+	gold_row.name = "GoldCounter"
+	gold_row.add_theme_stylebox_override("panel", DarkUI.box(Color(0.04, 0.035, 0.04, 0.78), DarkUI.BRONZE_DARK, 1, 2, 5.0))
+	gold_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	gold_row.offset_left = -160
+	gold_row.offset_right = -14
+	gold_row.offset_top = 170
+	gold_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(gold_row)
+	_gold_label = DarkUI.make_label("", 16, DarkUI.GOLD)
+	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	gold_row.add_child(_gold_label)
+
+	_zone_banner = DarkUI.make_label("", 24, DarkUI.GOLD)
+	_zone_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zone_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_zone_banner.offset_left = -320
+	_zone_banner.offset_right = 320
+	_zone_banner.offset_top = 64
+	_zone_banner.add_theme_constant_override("outline_size", 6)
+	_zone_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zone_banner.modulate.a = 0.0
+	_root.add_child(_zone_banner)
+
+
+func _build_feeds() -> void:
+	# Mensagens do sistema: acima da barra de habilidades, sem cobrir o centro.
 	_message_box = VBoxContainer.new()
-	_message_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_message_box.name = "Messages"
+	_message_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_message_box.offset_left = -300
 	_message_box.offset_right = 300
-	_message_box.offset_top = 70
-	_message_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_message_box.offset_top = -250
+	_message_box.offset_bottom = -132
+	_message_box.alignment = BoxContainer.ALIGNMENT_END
 	_message_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_message_box)
 
-	_death_label = Label.new()
-	_death_label.text = "VOCÊ MORREU\nRenascendo na cidade..."
-	_death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_death_label.add_theme_font_size_override("font_size", 40)
-	_death_label.add_theme_color_override("font_color", Color.TOMATO)
-	_death_label.add_theme_constant_override("outline_size", 8)
-	_death_label.set_anchors_preset(Control.PRESET_CENTER)
-	_death_label.offset_left = -300
-	_death_label.offset_right = 300
-	_death_label.offset_top = -60
-	_death_label.offset_bottom = 60
-	_death_label.visible = false
-	_root.add_child(_death_label)
+	# Feed de coleta: lado esquerdo, meio da tela (acima da área do joystick).
+	_feed_box = VBoxContainer.new()
+	_feed_box.name = "PickupFeed"
+	_feed_box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_feed_box.offset_left = 14
+	_feed_box.offset_right = 274
+	_feed_box.offset_top = -40
+	_feed_box.offset_bottom = 120
+	_feed_box.add_theme_constant_override("separation", 4)
+	_feed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_feed_box)
 
 
 func _build_windows() -> void:
 	inventory_ui = InventoryUI.new()
-	inventory_ui.visible = false
-	inventory_ui.closed.connect(_on_panel_closed)
-	_root.add_child(inventory_ui)
 	shop_ui = ShopUI.new()
-	shop_ui.visible = false
-	shop_ui.closed.connect(_on_panel_closed)
-	_root.add_child(shop_ui)
+	journal_ui = JournalUI.new()
+	character_ui = CharacterUI.new()
+	options_ui = OptionsUI.new()
+	_windows = [inventory_ui, shop_ui, journal_ui, character_ui, options_ui]
+	for w: DarkWindow in _windows:
+		w.visible = false
+		_root.add_child(w)
+		w.closed.connect(_on_window_closed)
 
 
-func _make_bar(color: Color, height: float) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(300, height)
-	bar.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.6)
-	bg.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(4)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
-	if height >= 16:
-		var lbl := Label.new()
-		lbl.name = "Text"
-		lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 13)
-		bar.add_child(lbl)
-	return bar
-
-
-static func _panel_style() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.05, 0.08, 0.7)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(10)
-	return sb
+func _build_death_overlay() -> void:
+	var overlay: ColorRect = ColorRect.new()
+	overlay.name = "DeathOverlay"
+	overlay.color = Color(0.12, 0.0, 0.0, 0.55)
+	_death_overlay = overlay
+	_death_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_death_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_death_overlay.visible = false
+	_root.add_child(_death_overlay)
+	var lbl: Label = DarkUI.make_label("VOCÊ MORREU", 48, Color(0.85, 0.15, 0.12))
+	lbl.add_theme_constant_override("outline_size", 10)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.set_anchors_preset(Control.PRESET_CENTER)
+	lbl.offset_left = -300
+	lbl.offset_right = 300
+	lbl.offset_top = -60
+	lbl.offset_bottom = 0
+	_death_overlay.add_child(lbl)
+	var sub: Label = DarkUI.make_label("Renascendo na cidade...", 18, DarkUI.TEXT)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.set_anchors_preset(Control.PRESET_CENTER)
+	sub.offset_left = -300
+	sub.offset_right = 300
+	sub.offset_top = 4
+	sub.offset_bottom = 40
+	_death_overlay.add_child(sub)
 
 
 # ---------------------------------------------------------------------------
 # Atualizações
 # ---------------------------------------------------------------------------
-func _set_bar(bar: ProgressBar, value: int, max_value: int, prefix: String) -> void:
-	bar.max_value = maxi(1, max_value)
-	bar.value = value
-	var lbl := bar.get_node_or_null("Text") as Label
-	if lbl:
-		lbl.text = "%s %d / %d" % [prefix, value, max_value]
-
-
-func _on_hp_changed(hp: int, max_hp: int) -> void:
-	_set_bar(_hp_bar, hp, max_hp, "HP")
-
-
-func _on_mp_changed(mp: int, max_mp: int) -> void:
-	_set_bar(_mp_bar, mp, max_mp, "MP")
-
-
-func _on_xp_changed(xp: int, to_next: int) -> void:
-	_xp_bar.max_value = maxi(1, to_next)
-	_xp_bar.value = xp
-	_xp_bar.tooltip_text = "XP %d / %d" % [xp, to_next]
-
-
 func _on_gold_changed(gold: int) -> void:
-	_gold_label.text = "Gold: %d" % gold
-
-
-func _refresh_header() -> void:
-	_name_label.text = "%s  •  %s  •  Lv.%d" % [GameManager.nickname,
-		Enums.class_display_name(GameManager.char_class), GameManager.level]
+	_gold_label.text = "%s  Gold" % InventoryUI._format_gold(gold)
 
 
 func _refresh_quest() -> void:
 	var q: Dictionary = QuestManager.get_active_quest()
 	if q.is_empty():
 		_quest_title.text = "Nenhuma missão"
-		_quest_desc.text = "Você concluiu todas as missões disponíveis."
-		_quest_progress.text = ""
+		_quest_progress.text = "Todas as missões concluídas!"
 		return
 	_quest_title.text = String(q["title"])
-	_quest_desc.text = String(q["description"])
 	_quest_progress.text = QuestManager.get_progress_text()
 
 
+func _on_tracker_input(event: InputEvent) -> void:
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		_toggle_window(journal_ui, "journal")
+
+
 func _on_safe_zone_changed(inside: bool) -> void:
-	_zone_label.text = "◆ Zona Segura" if inside else ""
+	_zone_banner.text = "Cidade de Partida  •  Zona Segura" if inside else "Arredores  •  Zona de Caça (Lv 1-10)"
+	_zone_banner.add_theme_color_override("font_color", Color(0.6, 0.9, 0.55) if inside else Color(0.95, 0.4, 0.3))
+	var tw: Tween = _zone_banner.create_tween()
+	tw.tween_property(_zone_banner, "modulate:a", 1.0, 0.4)
+	tw.tween_interval(2.0)
+	tw.tween_property(_zone_banner, "modulate:a", 0.0, 0.8)
 
 
-## Mensagem temporária no centro superior da tela.
+func _on_player_died() -> void:
+	_close_all_windows()
+	_death_overlay.visible = true
+
+
+## Mensagem temporária acima da barra de habilidades.
 func show_message(text: String, color: Color = Color.WHITE) -> void:
-	var lbl := Label.new()
-	lbl.text = text
+	var lbl: Label = DarkUI.make_label(text, 17, color)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.add_theme_constant_override("outline_size", 6)
-	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message_box.add_child(lbl)
 	while _message_box.get_child_count() > MAX_MESSAGES:
-		var oldest := _message_box.get_child(0)
+		var oldest: Node = _message_box.get_child(0)
 		_message_box.remove_child(oldest)
 		oldest.queue_free()
-	var tw := lbl.create_tween()
+	var tw: Tween = lbl.create_tween()
 	tw.tween_interval(2.5)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(lbl.queue_free)
 
 
+## Entrada do feed de coleta: barra colorida + nome + quantidade.
+func _on_pickup_feed(title_text: String, subtitle: String, amount: int, color: Color) -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", DarkUI.box(Color(0.04, 0.035, 0.04, 0.8), Color(color, 0.7), 1, 2, 6.0))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+	var bar: ColorRect = ColorRect.new()
+	bar.color = color
+	bar.custom_minimum_size = Vector2(4, 30)
+	row.add_child(bar)
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(vb)
+	vb.add_child(DarkUI.make_label(title_text, 14, color))
+	vb.add_child(DarkUI.make_label(subtitle, 11, DarkUI.TEXT_DIM))
+	var qty: Label = DarkUI.make_label("+%d" % amount, 16, DarkUI.TEXT)
+	qty.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(qty)
+	_feed_box.add_child(panel)
+	while _feed_box.get_child_count() > MAX_FEED:
+		var oldest: Node = _feed_box.get_child(0)
+		_feed_box.remove_child(oldest)
+		oldest.queue_free()
+	panel.modulate.a = 0.0
+	var tw: Tween = panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(3.0)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(panel.queue_free)
+
+
 # ---------------------------------------------------------------------------
 # Janelas
 # ---------------------------------------------------------------------------
+func _on_menu_pressed(id: String) -> void:
+	match id:
+		"bag": _toggle_window(inventory_ui, id)
+		"character": _toggle_window(character_ui, id)
+		"journal": _toggle_window(journal_ui, id)
+		"options": _toggle_window(options_ui, id)
+
+
 func toggle_inventory() -> void:
-	if inventory_ui.visible:
-		inventory_ui.close()
-	else:
-		_open_panel(inventory_ui)
+	_toggle_window(inventory_ui, "bag")
+
+
+func _toggle_window(win: DarkWindow, _id: String) -> void:
+	if win.visible:
+		win.close()
+		return
+	_close_all_windows(win)
+	if win == inventory_ui:
 		inventory_ui.open()
+	elif win == journal_ui:
+		journal_ui.open()
+	elif win == character_ui:
+		character_ui.open()
+	elif win == options_ui:
+		options_ui.open()
+	_sync_window_state()
 
 
 func open_shop(npc: NPCShop) -> void:
 	if shop_ui.visible:
 		return
-	_open_panel(shop_ui)
+	_close_all_windows(shop_ui)
 	shop_ui.open(npc)
+	_sync_window_state()
 
 
-func _open_panel(_panel: Control) -> void:
-	_open_panels += 1
-	controls.set_active(false)
+func _close_all_windows(except: DarkWindow = null) -> void:
+	for w: DarkWindow in _windows:
+		if w != except and w.visible:
+			w.close()
 
 
-func _on_panel_closed() -> void:
-	_open_panels = maxi(0, _open_panels - 1)
-	if _open_panels == 0:
-		controls.set_active(true)
+func _on_window_closed() -> void:
+	_sync_window_state()
+
+
+## Atalhos acesos + modo janela (sem joystick/ataque enquanto houver janela aberta).
+func _sync_window_state() -> void:
+	var any_open: bool = false
+	for w: DarkWindow in _windows:
+		any_open = any_open or w.visible
+	controls.set_panel_mode(any_open)
+	controls.set_menu_toggled("bag", inventory_ui.visible)
+	controls.set_menu_toggled("character", character_ui.visible)
+	controls.set_menu_toggled("journal", journal_ui.visible)
+	controls.set_menu_toggled("options", options_ui.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key and key.pressed and not key.echo and key.physical_keycode == KEY_I:
-		toggle_inventory()
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	match key.physical_keycode:
+		KEY_I, KEY_B: _toggle_window(inventory_ui, "bag")
+		KEY_C: _toggle_window(character_ui, "character")
+		KEY_L: _toggle_window(journal_ui, "journal")
+		KEY_ESCAPE:
+			var any_open: bool = false
+			for w: DarkWindow in _windows:
+				any_open = any_open or w.visible
+			if any_open:
+				_close_all_windows()
+			else:
+				_toggle_window(options_ui, "options")

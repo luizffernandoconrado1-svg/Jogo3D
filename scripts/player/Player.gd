@@ -17,6 +17,8 @@ extends CharacterBody2D
 
 signal hp_changed(hp: int, max_hp: int)
 signal mp_changed(mp: int, max_mp: int)
+## Energia (barra verde): gasta por golpes básicos, regenera rápido.
+signal energy_changed(energy: int, max_energy: int)
 signal interact_target_changed(target: Node)
 signal died
 signal respawned
@@ -24,6 +26,11 @@ signal respawned
 const COMBO_MULTIPLIERS: Array[float] = [1.0, 1.15, 1.6]
 const BASE_ATTACK_INTERVAL := 0.55
 const WEAPON_HAND_POS := Vector2(10, -28)
+const MAX_ENERGY := 100
+const ATTACK_ENERGY_COST := 3.0
+const ENERGY_REGEN_PER_SEC := 12.0
+## Sem energia o golpe não é bloqueado, apenas fica mais lento.
+const LOW_ENERGY_SLOWDOWN := 1.6
 ## Ordem de desenho das camadas (de trás para frente) e o slot de cada uma.
 const LAYER_ORDER: Array[int] = [
 	CharacterLayer.Part.SHIELD, CharacterLayer.Part.BODY, CharacterLayer.Part.PANTS,
@@ -48,11 +55,17 @@ const SLOT_TO_PART := {
 @export var respawn_delay: float = 4.0
 @export_group("Câmera")
 @export var camera_zoom: float = 1.25
+@export_group("Luz")
+## Pequena luz quente em volta do jogador (ajuda a ver no escuro fora da cidade).
+@export var player_light_energy: float = 0.55
+@export var player_light_scale: float = 2.2
 
 # --- Estado ---
 var stats: Dictionary = {}
 var hp: int = 1
 var mp: int = 0
+var energy: float = float(MAX_ENERGY)
+var _last_energy_int: int = MAX_ENERGY
 var is_dead: bool = false
 var in_safe_zone: bool = false
 var class_info: Dictionary = {}
@@ -85,6 +98,7 @@ var _name_label: Label
 # ===========================================================================
 func _ready() -> void:
 	add_to_group("player")
+	add_to_group("overlay_drawable")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING # top-down, sem gravidade
 	collision_layer = Enums.LAYER_PLAYER
 	collision_mask = Enums.LAYER_WORLD | Enums.LAYER_NPCS
@@ -182,6 +196,12 @@ func _ensure_nodes() -> void:
 		add_child(cam)
 		cam.make_current()
 
+	if get_node_or_null("PlayerLight") == null:
+		var light: PointLight2D = LightFactory.make_light(Color(1.0, 0.82, 0.6), player_light_energy, player_light_scale)
+		light.name = "PlayerLight"
+		light.position = Vector2(0, -20)
+		add_child(light)
+
 
 ## Limites da câmera (chamado pelo MainWorld com o tamanho do mapa).
 func set_camera_limits(rect: Rect2) -> void:
@@ -240,6 +260,24 @@ func _emit_bars() -> void:
 		return
 	hp_changed.emit(hp, get_stat_int("max_hp"))
 	mp_changed.emit(mp, get_stat_int("max_mp"))
+	energy_changed.emit(int(energy), MAX_ENERGY)
+
+
+## Nome acima da cabeça, desenhado pelo WorldOverlay (não escurece com a iluminação).
+func draw_overlay(ci: CanvasItem) -> void:
+	if _name_label == null:
+		return
+	if _name_label.visible:
+		_name_label.visible = false
+	var anchor: Vector2 = _name_label.global_position + Vector2(_name_label.size.x * 0.5, 15.0)
+	WorldOverlay.draw_label(ci, anchor, _name_label.text, 13, Color(0.95, 0.9, 0.78))
+
+
+func _sync_energy() -> void:
+	var e: int = int(energy)
+	if e != _last_energy_int:
+		_last_energy_int = e
+		energy_changed.emit(e, MAX_ENERGY)
 
 
 func _on_level_up(_lv: int) -> void:
@@ -306,6 +344,12 @@ func _update_timers(delta: float) -> void:
 	_time_since_hit += delta
 	for i: int in skill_cooldowns.size():
 		skill_cooldowns[i] = maxf(0.0, skill_cooldowns[i] - delta)
+
+	# Energia: regenera continuamente (mais devagar enquanto ataca).
+	if not is_dead and energy < float(MAX_ENERGY):
+		var regen: float = ENERGY_REGEN_PER_SEC * (0.4 if _attack_timer > 0.0 else 1.0)
+		energy = minf(float(MAX_ENERGY), energy + regen * delta)
+		_sync_energy()
 
 	# Buffs
 	var expired: Array[String] = []
@@ -391,6 +435,10 @@ func try_attack() -> void:
 		_face_point(target.global_position) # auto-mira
 
 	var interval: float = BASE_ATTACK_INTERVAL / maxf(0.1, get_stat_float("attack_speed"))
+	if energy < ATTACK_ENERGY_COST:
+		interval *= LOW_ENERGY_SLOWDOWN
+	energy = maxf(0.0, energy - ATTACK_ENERGY_COST)
+	_sync_energy()
 	var step: int = _combo_step
 	_attack_timer = interval * (1.35 if step == 2 else 1.0)
 	_combo_reset_timer = _attack_timer + 0.6
@@ -627,6 +675,7 @@ func respawn() -> void:
 	recalculate_stats()
 	hp = get_stat_int("max_hp")
 	mp = get_stat_int("max_mp")
+	energy = float(MAX_ENERGY)
 	_emit_bars()
 	_play_anim("idle")
 	EventBus.player_respawned.emit()
@@ -718,10 +767,7 @@ func _update_equipment_visual(slot: int) -> void:
 		return
 	var item: ItemData = InventoryManager.get_equipped(slot)
 	layer.visible = item != null
-	if item != null:
-		layer.color = item.placeholder_color
-		layer.texture = item.equip_texture
-		layer.weapon_type = item.weapon_type
+	layer.apply_item(item)
 	if slot == Enums.EquipSlot.HELMET:
 		var body: CharacterLayer = _layers[CharacterLayer.Part.BODY]
 		body.show_hair = item == null
@@ -731,13 +777,29 @@ func _update_equipment_visual(slot: int) -> void:
 # Animação
 # ===========================================================================
 ## Toca uma animação do AnimatedSprite2D (se existir): idle, run, attack, death.
+## As camadas de equipamento com SpriteFrames tocam a MESMA animação (com sufixo de
+## direção "_down", "_up" ou "_side" se existir), mantendo o paper doll sincronizado.
 func _play_anim(anim_name: String) -> void:
+	var suffix: String = get_facing_suffix()
+	for part: int in _layers.keys():
+		var layer: CharacterLayer = _layers[part]
+		layer.play_anim(anim_name, suffix)
 	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
 		return
-	if not _anim_sprite.sprite_frames.has_animation(anim_name):
+	var sf: SpriteFrames = _anim_sprite.sprite_frames
+	var dir_name: String = "%s_%s" % [anim_name, suffix]
+	var chosen: String = dir_name if sf.has_animation(dir_name) else anim_name
+	if not sf.has_animation(chosen):
 		return
-	if _anim_sprite.animation != anim_name or not _anim_sprite.is_playing():
-		_anim_sprite.play(anim_name)
+	if _anim_sprite.animation != chosen or not _anim_sprite.is_playing():
+		_anim_sprite.play(chosen)
+
+
+## "down", "up" ou "side" de acordo com `facing` (para spritesheets de 3 direções).
+func get_facing_suffix() -> String:
+	if absf(facing.y) > absf(facing.x) * 1.2:
+		return "down" if facing.y > 0.0 else "up"
+	return "side"
 
 
 ## Golpe visual: gira a camada da arma (3º golpe gira o corpo inteiro).
